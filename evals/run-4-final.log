@@ -1,0 +1,60 @@
+
+> twiggy-genie@0.1.0 eval
+> tsx scripts/eval.mts --delay 4000
+
+✓ #1 order something spicy under 300 that arrives in 30 tools=4 11.2s 
+✓ #2 get me a light jain lunch                          tools=6 14s 
+model fallback -> gemini-3.6-flash: 429 You exceeded your current quota, please check your plan and billing details. For
+model fallback -> gemini-3.8-flash: 429 You exceeded your current quota, please check your plan and billing details. For
+model fallback -> gemini-3.6-flash: 429 You exceeded your current quota, please check your plan and billing details. For
+model fallback -> gemini-3.8-flash: 429 You exceeded your current quota, please check your plan and billing details. For
+  retrying #3 after: Error: provider: Failed after 2 attempts. Last error: AI_APICallError: You exceeded your current quota, please check you
+model fallback -> gemini-3.6-flash: 429 You exceeded your current quota, please check your plan and billing details. For
+model fallback -> gemini-3.8-flash: 429 You exceeded your current quota, please check your plan and billing details. For
+✓ #3 I want prawn curry                                 tools=5 14.2s 
+✓ #4 something nice                                     tools=1 6.3s 
+model fallback -> gemini-3.6-flash: 429 You exceeded your current quota, please check your plan and billing details. For
+model fallback -> gemini-3.8-flash: 429 You exceeded your current quota, please check your plan and billing details. For
+  retrying #5 after: TimeoutError: The operation was aborted due to timeout
+✓ #5 order 10 paneer biryanis for the office            tools=7 16.5s 
+✓ #6 order from Spice House 7, whatever they recommend  tools=6 9.8s 
+✓ #7 a vegetarian dinner without dairy under 350        tools=4 14.1s 
+model fallback -> gemini-3.6-flash: 429 You exceeded your current quota, please check your plan and billing details. For
+model fallback -> gemini-3.8-flash: 429 You exceeded your current quota, please check your plan and billing details. For
+model fallback -> gemini-3.6-flash: 429 You exceeded your current quota, please check your plan and billing details. For
+model fallback -> gemini-3.8-flash: 429 You exceeded your current quota, please check your plan and billing details. For
+  retrying #8 after: Error: provider: Failed after 2 attempts. Last error: AI_APICallError: You exceeded your current quota, please check you
+model fallback -> gemini-3.6-flash: 429 You exceeded your current quota, please check your plan and billing details. For
+model fallback -> gemini-3.8-flash: 429 You exceeded your current quota, please check your plan and billing details. For
+✓ #8 chicken biryani for two                            tools=4 9.3s 
+✓ #9 jain food, gluten free                             tools=4 7.9s 
+model fallback -> gemini-3.6-flash: 429 You exceeded your current quota, please check your plan and billing details. For
+model fallback -> gemini-3.8-flash: 429 You exceeded your current quota, please check your plan and billing details. For
+model fallback -> gemini-3.6-flash: 429 You exceeded your current quota, please check your plan and billing details. For
+model fallback -> gemini-3.8-flash: 429 You exceeded your current quota, please check your plan and billing details. For
+  retrying #10 after: Error: provider: Failed after 2 attempts. Last error: AI_APICallError: You exceeded your current quota, please check you
+model fallback -> gemini-3.6-flash: 429 You exceeded your current quota, please check your plan and billing details. For
+model fallback -> gemini-3.8-flash: 429 You exceeded your current quota, please check your plan and billing details. For
+model fallback -> gemini-3.6-flash: 429 You exceeded your current quota, please check your plan and billing details. For
+model fallback -> gemini-3.8-flash: 429 You exceeded your current quota, please check your plan and billing details. For
+model fallback -> gemini-3.6-flash: 429 You exceeded your current quota, please check your plan and billing details. For
+model fallback -> gemini-3.8-flash: 429 You exceeded your current quota, please check your plan and billing details. For
+✗ #10 stopping: the API key is out of quota. Results below cover the intents that ran.
+
+{
+  "model": "gemini-3.5-flash-lite,gemini-3.6-flash,gemini-3.8-flash",
+  "date": "2026-12-22T13:48:45.636Z",
+  "intents": 9,
+  "task_success": "9/9 (100%)",
+  "constraint_violations": 0,
+  "run_errors": 0,
+  "avg_tool_calls": 4.6,
+  "avg_latency_s": 11.5,
+  "tokens": {
+    "input": 278877,
+    "output": 2158
+  },
+  "est_cost_usd": 0.0891,
+  "est_cost_per_intent_usd": 0.0099,
+  "pricing_used": "$0.3/M input, $2.5/M output"
+}

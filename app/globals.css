@@ -1,0 +1,57 @@
+@import "tailwindcss";
+
+/* Twiggy palette: a warm cast-iron kitchen at night, lit by turmeric. */
+@theme inline {
+  --color-tawa: #1c1a17;    /* page: seasoned cast-iron */
+  --color-kadai: #26231f;   /* cards and surfaces */
+  --color-steam: #3a352e;   /* borders, raised controls */
+  --color-rice: #f3ece0;    /* text */
+  --color-dust: #a89f91;    /* secondary text */
+  --color-haldi: #f2b233;   /* turmeric: primary action, Genie */
+  --color-mint: #6cc79a;    /* safe, veg, checks */
+  --color-chilli: #e8604a;  /* spice, warnings, blocks */
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-bricolage);
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--color-tawa);
+  color: var(--color-rice);
+}
+
+input, select, textarea {
+  @apply rounded-xl border border-steam bg-kadai px-3 py-2 text-rice outline-none placeholder:text-dust/70 focus:border-haldi focus:ring-2 focus:ring-haldi/25;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-haldi);
+  outline-offset: 2px;
+}
+
+/* Cards rise in one after another when Genie shows them. */
+@keyframes rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+.rise {
+  animation: rise 0.35s ease-out both;
+}
+
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+
+/* Leaflet map, dark */
+.leaflet-container { background: var(--color-tawa); font-family: var(--font-geist-sans); }
+.leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.85) saturate(0.35) sepia(0.25); }
+.leaflet-control-attribution { background: rgb(28 26 23 / 0.8) !important; color: var(--color-dust) !important; }
+.leaflet-control-attribution a { color: var(--color-rice) !important; }
+.leaflet-bar a { background: var(--color-kadai) !important; color: var(--color-rice) !important; border-color: var(--color-steam) !important; }

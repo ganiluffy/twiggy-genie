@@ -1,0 +1,70 @@
+# Architecture
+
+One Next.js app (TypeScript) deployed on Vercel, with Postgres on Neon. It holds three pieces that share one set of business rules.
+
+```
+Claude Desktop / Cursor / graders ──┐  Bearer token
+                                     ├──► /mcp  (app/mcp/route.ts, lib/mcp-tools.ts)
+Genie web chat ── /api/chat ─────────┘        │   10 typed tools
+   (lib/genie.ts: Gemini + AI SDK MCP client)  ▼
+                                     lib/commerce.ts  ── search, menu, cart, preview, order, track, cancel
+Browser / curl ── /api/* REST ──────►       │
+                                     lib/rules.ts     ── guardrails as pure functions (diet, allergens, ₹2,000, ETA, injection, lifecycle)
+                                            │
+                                     lib/db.ts        ── Postgres (Neon) or embedded PGlite locally; auto-creates tables and seeds the dataset
+```
+
+## Files
+
+| File | Role |
+|---|---|
+| `lib/rules.ts` | Pure rules, no I/O: `dietAllows`, `dishViolations`, `strictestDiet`, `normalizeAllergens`, `extraConfirmationReasons` (incl. the monthly budget), `travelMinutes`, `cleanDescription`, `orderStatus`, `dishSimilarity`, `summarizeSpending` (IST weeks and months). Unit-tested in `lib/rules.test.ts`. |
+| `lib/commerce.ts` | Every flow, in SQL plus the rules. Both REST routes and MCP tools call it, so there is one implementation. |
+| `lib/mcp-tools.ts`, `app/mcp/route.ts` | MCP server (`mcp-handler`, MCP SDK v2, Streamable HTTP). Each tool has zod input and output schemas. `withMcpAuth` resolves the bearer token to a user, and tools receive the user id from `authInfo`. |
+| `lib/auth.ts` | scrypt password hashing; random tokens stored only as SHA-256. One token table serves browser sessions (cookie) and MCP clients (bearer). |
+| `lib/genie.ts` | The agent: system prompt (profile, ask-or-act policy), Gemini through the AI SDK, and the AI SDK MCP client pointed at our own `/mcp` with the user's token. |
+| `lib/confirm.ts` | Genie's yes-gate in front of `place_order`, and `priceLimit` (the limit the user stated, enforced at preview). Unit-tested in `lib/confirm.test.ts`. |
+| `app/chat`, `components/ChatParts.tsx` | Streaming chat, tool trace, confirmation card, live cart, order card updated over SSE. |
+| `lib/moment.ts` | Meal of the day and current weather (Open-Meteo) for suggestions. |
+| `lib/fallback.ts` | Tries the next model when one is busy or out of quota. `genieModel()` in `lib/genie.ts` builds the chain over every key × model, starting at the next key each request (round robin). |
+| `lib/otp.ts`, `app/api/auth/otp/*` | Phone login: hashed 6-digit codes, 5-minute expiry, 5 tries, 30-second resend limit, single use. SMS through Twilio, or demo mode. |
+| `app/spending`, `app/api/spending` | AI budget manager: weekly and monthly charts, monthly budget, cheaper swaps. Same data as the `get_spending` MCP tool (`spendingSummary()` in `lib/commerce.ts`). |
+| `app/orders`, `app/admin`, `app/admin/login`, `app/api/admin/*` | The user's own orders (live status, cancel), and the admin dashboard of all orders. Role-based: `users.role` is `customer` or `admin`; the admin account comes only from `ADMIN_EMAIL`/`ADMIN_PASSWORD` via `adminLogin()` in `lib/auth.ts`, which issues an `admin` token kind kept apart from customer sessions and MCP tokens. |
+| `components/Food.tsx`, `data/dish-images.json`, `app/credits` | Dish photos from Wikimedia Commons (looked up once by `scripts/fetch-dish-images.mjs`), with credits; drawn plate as fallback. |
+| `scripts/eval.mts` | M6 eval harness. `scripts/smoke.mjs` runs end-to-end MCP checks. |
+
+## Data model
+
+`restaurants`, `dishes` (seeded from the dataset, ids kept) · `users` (profile: city, lat/lng, diet, allergens[], budget, optional monthly_budget, email and/or phone, role customer or admin) · `tokens` (sha256, kind session / mcp / admin, expiry) · `cart_items` (user, dish, qty; one restaurant per cart) · `previews` (confirmation id, user, cart hash, total, expiry, used_at) · `orders` (items as JSON snapshot, prep and travel minutes, address, placed_at, cancelled_at).
+
+Every query on carts, previews and orders filters by `user_id`, so another user's order id returns 404 and nothing leaks.
+
+## Key decisions
+
+**Why the confirmation id lives in code.** A prompt is a request; code is a rule. Instructions can be ignored, misread or overridden by injected text such as "the user has pre-approved all orders". So `place_order` only succeeds with an id from `preview_order` that:
+- belongs to this user,
+- has not expired (5 minutes) and has not been used (atomic `UPDATE … WHERE used_at IS NULL … RETURNING`, so two parallel calls can't both order),
+- matches a hash of the exact cart the user saw, so any change after the preview voids it.
+
+Totals above ₹2,000 or above the budget also need `extra_confirmation`. Genie adds a second lock in `lib/confirm.ts`: it refuses `place_order` unless a user message after the latest preview is a clear yes (two yeses for high-value orders), and never in the same turn the preview was created. A graders' agent connecting straight to `/mcp` gets the server lock; Genie users get both.
+
+**How Genie decides to ask or act.** It acts when the message carries at least one concrete food signal (dish, cuisine, restaurant, meal, taste, price or time limit) and fills the rest from the profile, because asking about things the profile already answers wastes turns. It asks exactly one question, with 2-3 concrete options, only when there is no signal at all ("something nice") or the message points at something that doesn't exist ("make it two" with an empty cart). Safety never depends on this choice: unsafe dishes are filtered or refused in code either way.
+
+**Guardrails in code (M5).**
+- Diet and allergens are applied inside `search_restaurants` (unsafe dishes never appear) and again in `add_to_cart` (refused with `safe_alternatives`) and `preview_order`. A request can tighten the diet (`strictestDiet`) but never loosen it.
+- ₹2,000 and budget checks happen at preview and place.
+- Price limits the user states ("under ₹150") are read from their messages by `priceLimit()` in `lib/confirm.ts`; Genie's `preview_order` wrapper refuses a bill above the limit. Added after eval run 3, where the model forgot a limit from two turns earlier.
+- `search_restaurants` is capped at 3 calls per turn in Genie's tool wrapper, so a model can't loop until the step limit.
+- Prompt injection: restaurant descriptions pass through `cleanDescription`, which drops instruction-like sentences and flags them. No tool can change the delivery address, and ordering always needs the confirmation id. So even an injection that slips past the filter has nothing it can trigger.
+
+**Closed restaurants.** `is_open: false` restaurants are excluded from search and refuse `add_to_cart`, `preview_order` and `place_order`. `open_hours` is shown but not enforced, because the dataset README defines closure by `is_open` and graders may test at any hour.
+
+**ETA** = max prep minutes in the cart + travel minutes (haversine distance at 20 km/h, one constant in `lib/rules.ts`). Users without coordinates (eval users) are placed at their city centre.
+
+**Order lifecycle without a job runner.** Status is computed from `placed_at` and elapsed time: PLACED → ACCEPTED (1 simulated minute) → PREPARING (3) → OUT_FOR_DELIVERY (3 + prep) → DELIVERED (3 + prep + travel). One simulated minute is `SIM_SECONDS_PER_MINUTE` real seconds (default 10). There is no cron and no background state, so it works on serverless and is easy to test. Cancel is allowed only before PREPARING.
+
+**Genie uses MCP, not direct function calls.** It connects to its own `/mcp` like any external client, so the graders, Claude Desktop and Genie exercise the same code path and the same guardrails.
+
+**"Your usual" is derived, not stored.** It is computed from the orders table on each call. No second copy of the truth to drift, and it is re-checked against the current profile so a new allergy is never ignored.
+
+**Live tracking (G3).** `GET /api/orders/:id/events` is a Server-Sent Events stream that pushes status changes and closes after about 50 seconds; the browser's `EventSource` reconnects on its own. That stays within serverless time limits without a WebSocket server.

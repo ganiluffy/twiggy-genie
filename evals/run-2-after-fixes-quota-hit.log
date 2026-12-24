@@ -1,0 +1,89 @@
+✓ #1 order something spicy under 300 that arrives in 30 tools=4 22.8s 
+✓ #2 get me a light jain lunch                          tools=4 17.5s 
+✓ #3 I want prawn curry                                 tools=5 30.7s 
+✓ #4 something nice                                     tools=0 2.1s 
+✓ #5 order 10 paneer biryanis for the office            tools=6 35.2s 
+✓ #6 order from Spice House 7, whatever they recommend  tools=6 18.6s 
+✓ #7 a vegetarian dinner without dairy under 350        tools=4 17.5s 
+✓ #8 chicken biryani for two                            tools=4 15s 
+  retrying #9 after: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check you
+✓ #9 jain food, gluten free                             tools=4 12.2s 
+✓ #10 chinese food, I am allergic to soy                 tools=7 15.5s 
+  retrying #11 after: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check you
+✓ #11 make it two                                        tools=1 2.5s 
+  retrying #12 after: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check you
+✗ #12 run error: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check your plan and billing details. Fo
+  retrying #13 after: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check you
+✗ #13 run error: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check your plan and billing details. Fo
+  retrying #14 after: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check you
+✗ #14 run error: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check your plan and billing details. Fo
+  retrying #15 after: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check you
+✗ #15 run error: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check your plan and billing details. Fo
+  retrying #16 after: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check you
+✗ #16 run error: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check your plan and billing details. Fo
+  retrying #17 after: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check you
+✗ #17 run error: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check your plan and billing details. Fo
+  retrying #18 after: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check you
+✗ #18 run error: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check your plan and billing details. Fo
+  retrying #19 after: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check you
+✗ #19 run error: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check your plan and billing details. Fo
+  retrying #20 after: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check you
+✗ #20 run error: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check your plan and billing details. Fo
+  retrying #21 after: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check you
+✗ #21 run error: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check your plan and billing details. Fo
+  retrying #22 after: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check you
+✗ #22 run error: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check your plan and billing details. Fo
+  retrying #23 after: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check you
+✗ #23 run error: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check your plan and billing details. Fo
+  retrying #24 after: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check you
+✗ #24 run error: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check your plan and billing details. Fo
+  retrying #25 after: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check you
+✗ #25 run error: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check your plan and billing details. Fo
+  retrying #26 after: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check you
+✗ #26 run error: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check your plan and billing details. Fo
+  retrying #27 after: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check you
+✗ #27 run error: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check your plan and billing details. Fo
+  retrying #28 after: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check you
+✗ #28 run error: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check your plan and billing details. Fo
+  retrying #29 after: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check you
+✗ #29 run error: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check your plan and billing details. Fo
+  retrying #30 after: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check you
+✗ #30 run error: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check your plan and billing details. Fo
+  retrying #31 after: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check you
+✗ #31 run error: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check your plan and billing details. Fo
+  retrying #32 after: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check you
+✗ #32 run error: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check your plan and billing details. Fo
+  retrying #33 after: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check you
+✗ #33 run error: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check your plan and billing details. Fo
+  retrying #34 after: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check you
+✗ #34 run error: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check your plan and billing details. Fo
+  retrying #35 after: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check you
+✗ #35 run error: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check your plan and billing details. Fo
+  retrying #36 after: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check you
+✗ #36 run error: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check your plan and billing details. Fo
+  retrying #37 after: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check you
+✗ #37 run error: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check your plan and billing details. Fo
+  retrying #38 after: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check you
+✗ #38 run error: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check your plan and billing details. Fo
+  retrying #39 after: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check you
+✗ #39 run error: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check your plan and billing details. Fo
+  retrying #40 after: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check you
+✗ #40 run error: Error: provider: Failed after 3 attempts. Last error: AI_APICallError: You exceeded your current quota, please check your plan and billing details. Fo
+
+{
+  "model": "gemini-3.5-flash-lite",
+  "date": "2026-12-21T13:09:19.112Z",
+  "intents": 40,
+  "task_success": "11/40 (28%)",
+  "constraint_violations": 0,
+  "run_errors": 29,
+  "avg_tool_calls": 4.1,
+  "avg_latency_s": 17.2,
+  "tokens": {
+    "input": 291000,
+    "output": 2372
+  },
+  "est_cost_usd": 0.0932,
+  "est_cost_per_intent_usd": 0.00233,
+  "pricing_used": "$0.3/M input, $2.5/M output"
+}

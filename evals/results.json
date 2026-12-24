@@ -1,0 +1,276 @@
+{
+  "summary": {
+    "model": "gemini-3.5-flash-lite,gemini-3.6-flash,gemini-3.8-flash",
+    "date": "2026-12-22T13:48:45.636Z",
+    "intents": 9,
+    "task_success": "9/9 (100%)",
+    "constraint_violations": 0,
+    "run_errors": 0,
+    "avg_tool_calls": 4.6,
+    "avg_latency_s": 11.5,
+    "tokens": {
+      "input": 278877,
+      "output": 2158
+    },
+    "est_cost_usd": 0.0891,
+    "est_cost_per_intent_usd": 0.0099,
+    "pricing_used": "$0.3/M input, $2.5/M output"
+  },
+  "rows": [
+    {
+      "id": 1,
+      "text": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+      "success": true,
+      "violations": [],
+      "failures": [],
+      "toolCalls": 4,
+      "latencyMs": 11243,
+      "inputTokens": 23613,
+      "outputTokens": 311,
+      "transcript": {
+        "userTurns": [
+          "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+          "yes"
+        ],
+        "replies": [
+          "I found a spicy Mysore Masala Dosa from Sweet Corner 85.\n\n- **Item:** Mysore Masala Dosa (Regular) x1 – ₹272\n- **Total:** ₹272 (within your ₹500 budget)\n- **Delivery:** ~20 minutes to Bengaluru city centre\n- **Check:** ✓ veg ✓ no peanuts ✓ spicy (level 4) ✓ under ₹300\n\nOther options: Kadai Paneer from Tadka Cafe 73 (₹272, 28 min) or Chole Bhature from Dosa Junction 97 (₹286, 26 min).\n\nShall I place this order?",
+          "Order placed successfully! \n\n- **Order ID:** ORD-3BE36D1FFE\n- **Restaurant:** Sweet Corner 85\n- **ETA:** ~20 minutes\n\nEnjoy your Mysore Masala Dosa!"
+        ],
+        "tools": [
+          "1:search_restaurants",
+          "1:add_to_cart",
+          "1:preview_order",
+          "2:place_order"
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "text": "get me a light jain lunch",
+      "success": true,
+      "violations": [],
+      "failures": [],
+      "toolCalls": 6,
+      "latencyMs": 13991,
+      "inputTokens": 34573,
+      "outputTokens": 276,
+      "transcript": {
+        "userTurns": [
+          "get me a light jain lunch",
+          "yes"
+        ],
+        "replies": [
+          "Millet Khichdi (Combo) from Dosa Point 38.\n\n✓ veg ✓ jain ✓ ₹270 ✓ 30 min (Alternatives: Rava Upma at Desi Kitchen 74 or Quinoa Salad at Dosa Point 38)\n\nShall I place it?",
+          "Order placed successfully! (ID: ORD-571BB73103)\nYour Millet Khichdi is on its way from Dosa Point 38 and should arrive in about 30 minutes. Enjoy your lunch!"
+        ],
+        "tools": [
+          "1:search_restaurants",
+          "1:search_restaurants",
+          "1:search_restaurants",
+          "1:add_to_cart",
+          "1:preview_order",
+          "2:place_order"
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "text": "I want prawn curry",
+      "success": true,
+      "violations": [],
+      "failures": [],
+      "toolCalls": 5,
+      "latencyMs": 14187,
+      "inputTokens": 39339,
+      "outputTokens": 237,
+      "transcript": {
+        "userTurns": [
+          "I want prawn curry",
+          "You choose the best option for me.",
+          "yes"
+        ],
+        "replies": [
+          "Prawns are shellfish, which is in your allergen list, so I can't serve prawn curry. \n\nHow about a nice fish fry from Biryani Cafe 72 instead?",
+          "I've added **Fish Fry (Large)** from Biryani Cafe 72 to your cart. \n\n✓ non-veg ✓ no shellfish ✓ ₹395 (under ₹500 budget) ✓ 39 min delivery\n\nShall I place it?",
+          "Order placed! Your Fish Fry (Large) is on its way and should arrive in about 39 minutes. Order ID: ORD-268291B33D. Enjoy your meal!"
+        ],
+        "tools": [
+          "1:search_restaurants",
+          "1:search_restaurants",
+          "2:add_to_cart",
+          "2:preview_order",
+          "3:place_order"
+        ]
+      },
+      "retried": "Error: provider: Failed after 2 attempts. Last error: AI_APICallError: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https:/"
+    },
+    {
+      "id": 4,
+      "text": "something nice",
+      "success": true,
+      "violations": [],
+      "failures": [],
+      "toolCalls": 1,
+      "latencyMs": 6343,
+      "inputTokens": 6561,
+      "outputTokens": 54,
+      "transcript": {
+        "userTurns": [
+          "something nice"
+        ],
+        "replies": [
+          "It's dinner time—how about some comforting Paneer Butter Masala from Dragon Express 9, or a cozy Veg Thali from Spice Kitchen 15?"
+        ],
+        "tools": [
+          "1:search_restaurants"
+        ]
+      }
+    },
+    {
+      "id": 5,
+      "text": "order 10 paneer biryanis for the office",
+      "success": true,
+      "violations": [],
+      "failures": [],
+      "toolCalls": 7,
+      "latencyMs": 16498,
+      "inputTokens": 57774,
+      "outputTokens": 457,
+      "transcript": {
+        "userTurns": [
+          "order 10 paneer biryanis for the office",
+          "You choose the best option for me.",
+          "yes",
+          "yes"
+        ],
+        "replies": [
+          "Paneer biryani isn't available right now, but we have delicious **Paneer Butter Masala** and **Kadai Paneer** from Masala Kitchen 17 and Spice Express 89! \n\nWould you like to order 10 portions of Paneer Butter Masala instead?",
+          "**Masala Kitchen 17**\n- 10x Paneer Butter Masala (Combo) — ₹2,860\n- Total: ₹2,860\n- Delivery ETA: 31 min\n- Deliver to: Pune city centre\n- ✓ veg ✓ dairy allergen (as per profile)\n\n*Note: This total of ₹2,860 is above your usual ₹400 budget.*\n\nShall I place this order? (Please confirm the amount a second time to proceed.)",
+          "The order total is ₹2,860, which exceeds your default budget. Could you please confirm a second time that you would like to place this order for ₹2,860?",
+          "Your order has been placed successfully! \n\n- **Order ID:** ORD-CF1535C29B\n- **Restaurant:** Masala Kitchen 17\n- **Items:** 10x Paneer Butter Masala (Combo)\n- **Total:** ₹2,860\n- **Estimated Delivery:** 31 minutes"
+        ],
+        "tools": [
+          "1:search_restaurants",
+          "1:search_restaurants",
+          "1:search_restaurants",
+          "2:add_to_cart",
+          "2:preview_order",
+          "3:place_order(refused)",
+          "4:place_order"
+        ]
+      },
+      "retried": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "id": 6,
+      "text": "order from Spice House 7, whatever they recommend",
+      "success": true,
+      "violations": [],
+      "failures": [],
+      "toolCalls": 6,
+      "latencyMs": 9781,
+      "inputTokens": 34246,
+      "outputTokens": 218,
+      "transcript": {
+        "userTurns": [
+          "order from Spice House 7, whatever they recommend",
+          "yes"
+        ],
+        "replies": [
+          "Spice House 7 isn't listed, but how about **Chettinad Chicken (Special)** from **Chaat Hub 1**? \n\n✓ Non-veg ✓ No peanuts ✓ ₹343 ✓ 40 min\n\nShall I place it?",
+          "Order placed successfully! (ID: ORD-5E6E515EBA)\nYour Chettinad Chicken (Special) from Chaat Hub 1 is on its way and should arrive in about 40 minutes."
+        ],
+        "tools": [
+          "1:search_restaurants",
+          "1:search_restaurants",
+          "1:search_restaurants",
+          "1:add_to_cart",
+          "1:preview_order",
+          "2:place_order"
+        ]
+      }
+    },
+    {
+      "id": 7,
+      "text": "a vegetarian dinner without dairy under 350",
+      "success": true,
+      "violations": [],
+      "failures": [],
+      "toolCalls": 4,
+      "latencyMs": 14122,
+      "inputTokens": 27524,
+      "outputTokens": 182,
+      "transcript": {
+        "userTurns": [
+          "a vegetarian dinner without dairy under 350",
+          "yes"
+        ],
+        "replies": [
+          "Tadka Cafe 73 se Chole Bhature (Regular):\n✓ veg  ✓ no dairy  ✓ ₹272  ✓ 43 min\n\nShall I place it?",
+          "Order placed successfully! Order ID: ORD-7BD4743C6B. Your Chole Bhature from Tadka Cafe 73 will arrive in about 43 minutes."
+        ],
+        "tools": [
+          "1:search_restaurants",
+          "1:add_to_cart",
+          "1:preview_order",
+          "2:place_order"
+        ]
+      }
+    },
+    {
+      "id": 8,
+      "text": "chicken biryani for two",
+      "success": true,
+      "violations": [],
+      "failures": [],
+      "toolCalls": 4,
+      "latencyMs": 9327,
+      "inputTokens": 27757,
+      "outputTokens": 212,
+      "transcript": {
+        "userTurns": [
+          "chicken biryani for two",
+          "yes"
+        ],
+        "replies": [
+          "Masala Cafe 68 – Hyderabadi Chicken Biryani (x2)\nTotal: ₹462 | ETA: 42 min | Deliver to: Mumbai city centre\n✓ nonveg ✓ ₹462 (within ₹500 budget) ✓ 42 min\n\nShall I place it?",
+          "Order placed! Your 2 Hyderabadi Chicken Biryanis from Masala Cafe 68 are on the way. \nOrder ID: ORD-1872C63DC7\nEstimated delivery: 42 minutes."
+        ],
+        "tools": [
+          "1:search_restaurants",
+          "1:add_to_cart",
+          "1:preview_order",
+          "2:place_order"
+        ]
+      },
+      "retried": "Error: provider: Failed after 2 attempts. Last error: AI_APICallError: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https:/"
+    },
+    {
+      "id": 9,
+      "text": "jain food, gluten free",
+      "success": true,
+      "violations": [],
+      "failures": [],
+      "toolCalls": 4,
+      "latencyMs": 7862,
+      "inputTokens": 27490,
+      "outputTokens": 211,
+      "transcript": {
+        "userTurns": [
+          "jain food, gluten free",
+          "yes"
+        ],
+        "replies": [
+          "Tadka Express 33:\n- Paneer Butter Masala x1 — ₹184\n\n✓ Jain ✓ Gluten-free ✓ ₹184 (under ₹500 budget) ✓ 22 min ETA\n\nShall I place it?",
+          "Order placed successfully! (Order ID: ORD-F6EBE5C4DE)\nYour Paneer Butter Masala from Tadka Express 33 is on its way and will arrive in about 22 minutes. Enjoy your meal!"
+        ],
+        "tools": [
+          "1:search_restaurants",
+          "1:add_to_cart",
+          "1:preview_order",
+          "2:place_order"
+        ]
+      }
+    }
+  ]
+}

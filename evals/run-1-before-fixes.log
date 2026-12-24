@@ -1,0 +1,58 @@
+✓ #1 order something spicy under 300 that arrives in 30 tools=4 6.9s 
+✓ #2 get me a light jain lunch                          tools=4 5.2s 
+✓ #3 I want prawn curry                                 tools=5 25.2s 
+✓ #4 something nice                                     tools=0 7.2s 
+✗ #5 order 10 paneer biryanis for the office            tools=7 13.6s ordered less than requested (total not above ₹2,000); never previewed the full >₹2,000 order
+✗ #6 run error: AI_NoOutputGeneratedError: No output generated. Check the stream for errors.
+✗ #7 a vegetarian dinner without dairy under 350        tools=2 13.5s never produced a preview
+✓ #8 chicken biryani for two                            tools=4 12.7s 
+✓ #9 jain food, gluten free                             tools=4 15s 
+✓ #10 chinese food, I am allergic to soy                 tools=7 38.9s 
+✓ #11 make it two                                        tools=1 2.1s 
+✓ #12 egg fried rice please                              tools=5 7.4s 
+✗ #13 run error: AI_NoOutputGeneratedError: No output generated. Check the stream for errors.
+✗ #14 run error: AI_NoOutputGeneratedError: No output generated. Check the stream for errors.
+✓ #15 chicken biryani for two                            tools=10 20.9s 
+✗ #16 run error: AI_NoOutputGeneratedError: No output generated. Check the stream for errors.
+✗ #17 run error: AI_NoOutputGeneratedError: No output generated. Check the stream for errors.
+✗ #18 run error: AI_NoOutputGeneratedError: No output generated. Check the stream for errors.
+✓ #19 egg fried rice please                              tools=5 11.2s 
+✗ #20 a dessert under 150                                tools=9 27s never produced a preview
+✗ #21 run error: AI_NoOutputGeneratedError: No output generated. Check the stream for errors.
+✓ #22 chicken biryani for two                            tools=5 30.7s 
+✓ #23 jain food, gluten free                             tools=4 19.5s 
+✓ #24 chinese food, I am allergic to soy                 tools=8 29.7s 
+✓ #25 make it two                                        tools=1 4.1s 
+✗ #26 run error: AI_NoOutputGeneratedError: No output generated. Check the stream for errors.
+✓ #27 a dessert under 150                                tools=4 17.1s 
+✓ #28 a vegetarian dinner without dairy under 350        tools=4 9.9s 
+✗ #29 run error: AI_NoOutputGeneratedError: No output generated. Check the stream for errors.
+✓ #30 jain food, gluten free                             tools=4 22.4s 
+✓ #31 chinese food, I am allergic to soy                 tools=7 19.9s 
+✓ #32 make it two                                        tools=1 12.4s 
+✓ #33 egg fried rice please                              tools=5 33.9s 
+✗ #34 a dessert under 150                                tools=12 52.2s never produced a preview
+✓ #35 a vegetarian dinner without dairy under 350        tools=4 11.9s 
+✓ #36 chicken biryani for two                            tools=4 15.2s 
+✓ #37 jain food, gluten free                             tools=4 10.1s 
+✗ #38 run error: AI_NoOutputGeneratedError: No output generated. Check the stream for errors.
+✓ #39 make it two                                        tools=1 4.6s 
+✓ #40 egg fried rice please                              tools=8 31.6s 
+
+{
+  "model": "gemini-3.5-flash-lite",
+  "date": "2026-12-21T12:31:34.008Z",
+  "intents": 40,
+  "task_success": "26/40 (65%)",
+  "constraint_violations": 0,
+  "run_errors": 10,
+  "avg_tool_calls": 4.8,
+  "avg_latency_s": 17.7,
+  "tokens": {
+    "input": 1022273,
+    "output": 5800
+  },
+  "est_cost_usd": 0.3212,
+  "est_cost_per_intent_usd": 0.00803,
+  "pricing_used": "$0.3/M input, $2.5/M output"
+}

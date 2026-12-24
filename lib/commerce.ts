@@ -1,0 +1,436 @@
+import { createHash, randomBytes } from "node:crypto";
+import { q } from "./db";
+import { AppError } from "./api";
+import type { User } from "./auth";
+import type { AddToCart, SearchFilters, SimilarFilters } from "./schemas";
+import {
+  canCancel, cleanDescription, dishSimilarity, dishViolations, distanceKm, extraConfirmationReasons, istMonthStart,
+  normalizeAllergens, ORDER_STAGES, orderStatus, stageStartMinutes, strictestDiet, summarizeSpending, travelMinutes, type Diet,
+} from "./rules";
+
+const PREVIEW_TTL_SECONDS = 300; // a confirmation id is valid for 5 minutes
+const SIM_SECONDS_PER_MINUTE = Number(process.env.SIM_SECONDS_PER_MINUTE ?? 10);
+
+type DishRow = {
+  id: string; restaurant_id: string; name: string; veg_type: "veg" | "egg" | "nonveg"; jain_friendly: boolean;
+  spice_level: number; allergens: string[]; price: number; prep_minutes: number; rating: number;
+};
+type RestaurantRow = {
+  id: string; name: string; city: string; cuisine: string; description: string; lat: number; lng: number;
+  rating: number; open_hours: string; is_open: boolean;
+};
+
+// Profile constraints, optionally made stricter (never looser) by the current request.
+function constraintsFor(user: User, diet?: Diet | null, extraAllergens: string[] = []) {
+  return { diet: strictestDiet(user.diet, diet), avoid: normalizeAllergens([...user.allergens, ...extraAllergens]) };
+}
+
+function travelFor(user: User, r: { lat: number; lng: number }) {
+  const km = distanceKm(user.lat, user.lng, r.lat, r.lng);
+  return { km: Math.round(km * 10) / 10, minutes: travelMinutes(km) };
+}
+
+function restaurantOut(user: User, r: RestaurantRow) {
+  return {
+    id: r.id, name: r.name, city: r.city, cuisine: r.cuisine, rating: r.rating, is_open: r.is_open,
+    open_hours: r.open_hours, lat: r.lat, lng: r.lng, distance_km: travelFor(user, r).km, ...cleanDescription(r.description),
+  };
+}
+
+function dishOut(d: DishRow, travel: number) {
+  return {
+    id: d.id, name: d.name, veg_type: d.veg_type, jain_friendly: d.jain_friendly, spice_level: d.spice_level,
+    allergens: d.allergens, price: d.price, prep_minutes: d.prep_minutes, rating: d.rating, eta_minutes: d.prep_minutes + travel,
+  };
+}
+
+// ---------- Search and menus ----------
+
+export async function searchRestaurants(user: User, f: SearchFilters) {
+  const { diet, avoid } = constraintsFor(user, f.diet, f.avoid_allergens);
+  // ~500 dishes per city: load them once and filter in code, so every rule lives in one readable place.
+  const rows = await q<DishRow & { r: RestaurantRow }>(
+    `SELECT d.*, to_jsonb(r) AS r FROM dishes d JOIN restaurants r ON r.id = d.restaurant_id
+     WHERE r.city = $1 AND r.is_open`,
+    [user.city],
+  );
+  const words = (f.query ?? "").toLowerCase().split(/\s+/).filter(Boolean).map((w) => (w.length > 3 ? w.replace(/s$/, "") : w));
+  const groups = new Map<string, { r: RestaurantRow; dishes: ReturnType<typeof dishOut>[] }>();
+  let total = 0;
+
+  for (const d of rows) {
+    const travel = travelFor(user, d.r).minutes;
+    const eta = d.prep_minutes + travel;
+    const haystack = `${d.name} ${d.r.cuisine} ${d.r.name}`.toLowerCase();
+    if (words.some((w) => !haystack.includes(w))) continue;
+    if (f.cuisine && d.r.cuisine.toLowerCase() !== f.cuisine.toLowerCase()) continue;
+    if (f.max_price !== undefined && d.price > f.max_price) continue;
+    if (f.min_rating !== undefined && d.r.rating < f.min_rating) continue;
+    if (f.max_eta_minutes !== undefined && eta > f.max_eta_minutes) continue;
+    if (f.min_spice !== undefined && d.spice_level < f.min_spice) continue;
+    if (f.max_spice !== undefined && d.spice_level > f.max_spice) continue;
+    if (dishViolations(d, diet, avoid).length) continue; // guardrail: unsafe dishes are never offered
+    total++;
+    const g = groups.get(d.r.id) ?? { r: d.r, dishes: [] };
+    g.dishes.push(dishOut(d, travel));
+    groups.set(d.r.id, g);
+  }
+
+  const results = [...groups.values()]
+    .sort((a, b) => b.r.rating - a.r.rating)
+    .slice(0, f.limit)
+    .map((g) => ({ ...restaurantOut(user, g.r), dishes: g.dishes.sort((a, b) => b.rating - a.rating).slice(0, 4) }));
+  return { constraints: { city: user.city, diet, avoid_allergens: avoid }, total_matching_dishes: total, results };
+}
+
+export async function getMenu(user: User, restaurantId: string) {
+  const [r] = await q<RestaurantRow>("SELECT * FROM restaurants WHERE id = $1", [restaurantId.trim().toUpperCase()]);
+  if (!r) throw new AppError(`No restaurant with id ${restaurantId}`, 404);
+  const dishes = await q<DishRow>("SELECT * FROM dishes WHERE restaurant_id = $1 ORDER BY id", [r.id]);
+  const { diet, avoid } = constraintsFor(user);
+  const travel = travelFor(user, r).minutes;
+  return {
+    restaurant: restaurantOut(user, r),
+    dishes: dishes.map((d) => {
+      const blocked_reasons = dishViolations(d, diet, avoid);
+      return { ...dishOut(d, travel), allowed: blocked_reasons.length === 0, blocked_reasons };
+    }),
+  };
+}
+
+// ---------- Cart ----------
+
+async function cartRows(userId: string) {
+  return q<DishRow & { qty: number; r: RestaurantRow }>(
+    `SELECT d.*, c.qty, to_jsonb(r) AS r FROM cart_items c
+     JOIN dishes d ON d.id = c.dish_id JOIN restaurants r ON r.id = d.restaurant_id
+     WHERE c.user_id = $1 ORDER BY c.added_at, d.id`,
+    [userId],
+  );
+}
+
+export async function viewCart(user: User) {
+  const rows = await cartRows(user.id);
+  if (!rows.length) return { restaurant: null, items: [], total: 0, budget: user.budget, eta_minutes: null, warnings: [] };
+  const r = rows[0].r; // a cart only ever holds one restaurant (enforced in addToCart)
+  const items = rows.map((d) => ({
+    dish_id: d.id, name: d.name, qty: d.qty, price: d.price, line_total: d.qty * d.price,
+    veg_type: d.veg_type, jain_friendly: d.jain_friendly, spice_level: d.spice_level, allergens: d.allergens,
+  }));
+  const total = items.reduce((s, i) => s + i.line_total, 0);
+  const { diet, avoid } = constraintsFor(user);
+  const warnings = [
+    ...(r.is_open ? [] : [`${r.name} is closed and cannot take orders`]),
+    ...(await confirmReasons(user, total)),
+    ...rows.flatMap((d) => dishViolations(d, diet, avoid).map((v) => `${d.name} ${v}`)), // e.g. profile changed after adding
+  ];
+  const eta = Math.max(...rows.map((d) => d.prep_minutes)) + travelFor(user, r).minutes;
+  return { restaurant: { id: r.id, name: r.name, is_open: r.is_open }, items, total, budget: user.budget, eta_minutes: eta, warnings };
+}
+
+async function safeAlternatives(restaurantId: string, diet: Diet, avoid: string[], spice: number) {
+  const dishes = await q<DishRow>("SELECT * FROM dishes WHERE restaurant_id = $1", [restaurantId]);
+  return dishes
+    .filter((d) => dishViolations(d, diet, avoid).length === 0)
+    .sort((a, b) => Math.abs(a.spice_level - spice) - Math.abs(b.spice_level - spice) || b.rating - a.rating)
+    .slice(0, 3)
+    .map((d) => ({ id: d.id, name: d.name, price: d.price, spice_level: d.spice_level, veg_type: d.veg_type, allergens: d.allergens }));
+}
+
+export async function addToCart(user: User, input: AddToCart) {
+  const [d] = await q<DishRow & { r: RestaurantRow }>(
+    "SELECT d.*, to_jsonb(r) AS r FROM dishes d JOIN restaurants r ON r.id = d.restaurant_id WHERE d.id = $1",
+    [input.dish_id.trim().toUpperCase()],
+  );
+  if (!d) throw new AppError(`No dish with id ${input.dish_id}`, 404);
+  if (d.r.city !== user.city) throw new AppError(`${d.r.name} is in ${d.r.city}; we can only deliver from restaurants in ${user.city}.`, 422);
+  if (!d.r.is_open) throw new AppError(`${d.r.name} is closed right now and can't take orders.`, 409);
+
+  // Guardrail: allergen and diet checks happen here in code, whatever the model asked for.
+  const { diet, avoid } = constraintsFor(user, input.diet, input.avoid_allergens);
+  const violations = dishViolations(d, diet, avoid);
+  if (violations.length) {
+    throw new AppError(`Blocked: ${d.name} ${violations.join(" and ")}. It was not added.`, 422, {
+      blocked: true, reasons: violations, safe_alternatives: await safeAlternatives(d.restaurant_id, diet, avoid, d.spice_level),
+    });
+  }
+
+  const other = await q(
+    "SELECT 1 FROM cart_items c JOIN dishes d ON d.id = c.dish_id WHERE c.user_id = $1 AND d.restaurant_id <> $2 LIMIT 1",
+    [user.id, d.restaurant_id],
+  );
+  if (other.length) {
+    if (!input.replace_cart) {
+      throw new AppError("Your cart has items from another restaurant. Ask the user, then call again with replace_cart=true to start a new cart.", 409);
+    }
+    await q("DELETE FROM cart_items WHERE user_id = $1", [user.id]);
+  }
+  await q(
+    `INSERT INTO cart_items (user_id, dish_id, qty) VALUES ($1, $2, $3)
+     ON CONFLICT (user_id, dish_id) DO UPDATE SET qty = LEAST(cart_items.qty + EXCLUDED.qty, 50)`,
+    [user.id, d.id, input.quantity],
+  );
+  return viewCart(user);
+}
+
+export async function updateCartItem(user: User, dishId: string, quantity: number) {
+  const id = dishId.trim().toUpperCase();
+  const rows = quantity === 0
+    ? await q("DELETE FROM cart_items WHERE user_id = $1 AND dish_id = $2 RETURNING dish_id", [user.id, id])
+    : await q("UPDATE cart_items SET qty = $3 WHERE user_id = $1 AND dish_id = $2 RETURNING dish_id", [user.id, id, quantity]);
+  if (!rows.length) throw new AppError(`${dishId} is not in your cart`, 404);
+  return viewCart(user);
+}
+
+// ---------- Confirmation flow ----------
+
+// What the user already spent this IST month (cancelled orders don't count).
+async function spentThisMonth(userId: string): Promise<number> {
+  const [r] = await q<{ spent: number }>(
+    "SELECT coalesce(sum(total), 0)::int AS spent FROM orders WHERE user_id = $1 AND cancelled_at IS NULL AND placed_at >= $2",
+    [userId, istMonthStart(new Date())],
+  );
+  return r.spent;
+}
+
+// Reasons a total needs a second yes: above ₹2,000, above the order budget, or past the monthly budget.
+async function confirmReasons(user: User, total: number): Promise<string[]> {
+  const month = user.monthly_budget ? { spent: await spentThisMonth(user.id), budget: user.monthly_budget } : undefined;
+  return extraConfirmationReasons(total, user.budget, month);
+}
+
+// Fingerprint of exactly what the user saw: if anything changes after the preview, the id stops working.
+function cartHash(items: { dish_id: string; qty: number; price: number }[]): string {
+  const key = items.map((i) => `${i.dish_id}x${i.qty}@${i.price}`).sort().join("|");
+  return createHash("sha256").update(key).digest("hex");
+}
+
+export async function previewOrder(user: User) {
+  const cart = await viewCart(user);
+  if (!cart.restaurant) throw new AppError("Your cart is empty. Add dishes first.", 409);
+  if (!cart.restaurant.is_open) throw new AppError(`${cart.restaurant.name} is closed and cannot take orders.`, 409);
+  const { diet, avoid } = constraintsFor(user);
+  const unsafe = cart.items.filter((i) => dishViolations(i, diet, avoid).length);
+  if (unsafe.length) throw new AppError(`Remove these first, they break your diet or allergens: ${unsafe.map((i) => i.name).join(", ")}`, 422);
+
+  const reasons = await confirmReasons(user, cart.total);
+  const id = `cnf_${randomBytes(12).toString("base64url")}`;
+  const [p] = await q<{ expires_at: Date }>(
+    `INSERT INTO previews (id, user_id, cart_hash, total, needs_extra_confirmation, expires_at)
+     VALUES ($1, $2, $3, $4, $5, now() + make_interval(secs => $6)) RETURNING expires_at`,
+    [id, user.id, cartHash(cart.items), cart.total, reasons.length > 0, PREVIEW_TTL_SECONDS],
+  );
+  return {
+    ...cart,
+    confirmation_id: id,
+    expires_at: new Date(p.expires_at).toISOString(),
+    deliver_to: deliveryAddress(user),
+    needs_extra_confirmation: reasons.length > 0,
+    extra_confirmation_reasons: reasons,
+    next_step: reasons.length
+      ? "Show this preview and get an explicit yes, then confirm the amount a second time before place_order with extra_confirmation=true."
+      : "Show this preview to the user and wait for an explicit yes before calling place_order.",
+  };
+}
+
+function deliveryAddress(user: User): string {
+  return user.address ? `${user.address}, ${user.city}` : `${user.city} (city centre)`;
+}
+
+export async function placeOrder(user: User, confirmationId: string, extraConfirmation: boolean) {
+  const [p] = await q<{ cart_hash: string; total: number; needs_extra_confirmation: boolean; used_at: Date | null; expired: boolean }>(
+    "SELECT cart_hash, total, needs_extra_confirmation, used_at, expires_at < now() AS expired FROM previews WHERE id = $1 AND user_id = $2",
+    [confirmationId, user.id],
+  );
+  if (!p) throw new AppError("Unknown confirmation_id. Call preview_order, show it to the user, and use the id it returns.", 403);
+  if (p.used_at) throw new AppError("This confirmation_id was already used. Call preview_order again.", 409);
+  if (p.expired) throw new AppError("This confirmation_id has expired. Call preview_order again and re-confirm with the user.", 410);
+
+  const cart = await viewCart(user);
+  if (!cart.restaurant || cartHash(cart.items) !== p.cart_hash) {
+    throw new AppError("The cart changed after the preview. Call preview_order again and re-confirm with the user.", 409);
+  }
+  if (!cart.restaurant.is_open) throw new AppError(`${cart.restaurant.name} is closed and cannot take orders.`, 409);
+  if (p.needs_extra_confirmation && !extraConfirmation) {
+    const reasons = await confirmReasons(user, p.total);
+    throw new AppError(
+      `Needs a second confirmation (${reasons.join("; ")}). Ask the user to confirm ₹${p.total} explicitly, then call place_order again with extra_confirmation=true.`,
+      428, { extra_confirmation_reasons: reasons },
+    );
+  }
+
+  // Atomically consume the id: two parallel calls can never both place an order.
+  const claimed = await q(
+    "UPDATE previews SET used_at = now() WHERE id = $1 AND user_id = $2 AND used_at IS NULL AND expires_at > now() RETURNING id",
+    [confirmationId, user.id],
+  );
+  if (!claimed.length) throw new AppError("This confirmation_id is no longer valid. Call preview_order again.", 409);
+
+  const rows = await cartRows(user.id);
+  const orderId = `ORD-${randomBytes(5).toString("hex").toUpperCase()}`;
+  await q(
+    `INSERT INTO orders (id, user_id, restaurant_id, items, total, prep_minutes, travel_minutes, address)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+    [
+      orderId, user.id, cart.restaurant.id,
+      JSON.stringify(cart.items.map(({ dish_id, name, qty, price }) => ({ dish_id, name, qty, price }))),
+      cart.total, Math.max(...rows.map((d) => d.prep_minutes)), travelFor(user, rows[0].r).minutes, deliveryAddress(user),
+    ],
+  );
+  await q("DELETE FROM cart_items WHERE user_id = $1", [user.id]);
+  return trackOrder(user, orderId);
+}
+
+// ---------- Orders ----------
+
+type OrderRow = {
+  id: string; restaurant_id: string; restaurant_name: string; items: { dish_id: string; name: string; qty: number; price: number }[];
+  total: number; prep_minutes: number; travel_minutes: number; address: string; placed_at: Date; cancelled_at: Date | null;
+};
+
+function orderOut(o: OrderRow) {
+  const placed = new Date(o.placed_at).getTime();
+  const status = orderStatus(placed, o.prep_minutes, o.travel_minutes, !!o.cancelled_at, Date.now(), SIM_SECONDS_PER_MINUTE);
+  const at = (simMinutes: number) => new Date(placed + simMinutes * SIM_SECONDS_PER_MINUTE * 1000).toISOString();
+  const starts = stageStartMinutes(o.prep_minutes, o.travel_minutes);
+  return {
+    order_id: o.id, status, restaurant_id: o.restaurant_id, restaurant_name: o.restaurant_name, items: o.items, total: o.total,
+    deliver_to: o.address, placed_at: new Date(placed).toISOString(), eta_minutes: o.prep_minutes + o.travel_minutes,
+    estimated_delivery_at: at(starts[4]), can_cancel: canCancel(status),
+    timeline: ORDER_STAGES.map((s, i) => ({ status: s, at: at(starts[i]) })),
+  };
+}
+
+const ORDER_SELECT = "SELECT o.*, r.name AS restaurant_name FROM orders o JOIN restaurants r ON r.id = o.restaurant_id";
+
+export async function trackOrder(user: User, orderId?: string) {
+  const [o] = orderId
+    ? await q<OrderRow>(`${ORDER_SELECT} WHERE o.user_id = $1 AND o.id = $2`, [user.id, orderId.trim().toUpperCase()])
+    : await q<OrderRow>(`${ORDER_SELECT} WHERE o.user_id = $1 ORDER BY o.placed_at DESC LIMIT 1`, [user.id]);
+  if (!o) throw new AppError(orderId ? `No order ${orderId} found for you` : "You have no orders yet", 404);
+  return orderOut(o);
+}
+
+export async function listOrders(user: User) {
+  const rows = await q<OrderRow>(`${ORDER_SELECT} WHERE o.user_id = $1 ORDER BY o.placed_at DESC LIMIT 50`, [user.id]);
+  return { orders: rows.map(orderOut) };
+}
+
+export async function cancelOrder(user: User, orderId: string) {
+  const order = await trackOrder(user, orderId);
+  if (order.status === "CANCELLED") throw new AppError(`Order ${order.order_id} is already cancelled.`, 409);
+  if (!order.can_cancel) throw new AppError(`Order ${order.order_id} is already ${order.status}; orders can only be cancelled before the restaurant starts preparing.`, 409);
+  await q("UPDATE orders SET cancelled_at = now() WHERE id = $1 AND user_id = $2 AND cancelled_at IS NULL", [order.order_id, user.id]);
+  return trackOrder(user, order.order_id);
+}
+
+// ---------- Preference memory (G2) ----------
+
+// "Your usual": the dishes this user orders most, each re-checked against today's profile, city and opening status.
+export async function myUsual(user: User) {
+  const rows = await q<DishRow & { r: RestaurantRow; times: number; usual_qty: number; last_at: Date }>(
+    `SELECT d.*, to_jsonb(r) AS r, u.times, u.usual_qty, u.last_at FROM (
+       SELECT i.dish_id, count(*)::int AS times, (array_agg(i.qty ORDER BY o.placed_at DESC))[1] AS usual_qty,
+              max(o.placed_at) AS last_at
+       FROM orders o, jsonb_to_recordset(o.items) AS i(dish_id text, qty int)
+       WHERE o.user_id = $1 AND o.cancelled_at IS NULL GROUP BY i.dish_id
+     ) u JOIN dishes d ON d.id = u.dish_id JOIN restaurants r ON r.id = d.restaurant_id
+     ORDER BY u.times DESC, u.last_at DESC LIMIT 5`,
+    [user.id],
+  );
+  const { diet, avoid } = constraintsFor(user);
+  const usual = rows.map((d) => {
+    const why_not = [
+      ...dishViolations(d, diet, avoid),
+      ...(d.r.is_open ? [] : [`${d.r.name} is closed now`]),
+      ...(d.r.city === user.city ? [] : [`${d.r.name} is in ${d.r.city}`]),
+    ];
+    return {
+      ...dishOut(d, travelFor(user, d.r).minutes), restaurant_id: d.r.id, restaurant_name: d.r.name, cuisine: d.r.cuisine,
+      times_ordered: d.times, usual_qty: d.usual_qty, last_ordered_at: new Date(d.last_at).toISOString(),
+      can_order: why_not.length === 0, why_not,
+    };
+  });
+  return { has_history: usual.length > 0, usual };
+}
+
+// Admin view: every user's latest orders with live status, and totals across all orders.
+export async function adminOverview() {
+  const [totals] = await q<{ orders: number; revenue: number; customers: number; users: number }>(
+    `SELECT count(*)::int AS orders, coalesce(sum(total) FILTER (WHERE cancelled_at IS NULL), 0)::int AS revenue,
+            count(DISTINCT user_id)::int AS customers, (SELECT count(*)::int FROM users WHERE role = 'customer') AS users FROM orders`,
+  );
+  const rows = await q<OrderRow & { user_name: string; user_email: string | null; user_phone: string | null }>(
+    `SELECT o.*, r.name AS restaurant_name, u.name AS user_name, u.email AS user_email, u.phone AS user_phone
+     FROM orders o JOIN restaurants r ON r.id = o.restaurant_id JOIN users u ON u.id = o.user_id
+     ORDER BY o.placed_at DESC LIMIT 200`,
+  );
+  const top = await q<{ name: string; orders: number }>(
+    `SELECT r.name, count(*)::int AS orders FROM orders o JOIN restaurants r ON r.id = o.restaurant_id
+     WHERE o.cancelled_at IS NULL GROUP BY r.name ORDER BY orders DESC LIMIT 5`,
+  );
+  const orders = rows.map((o) => ({ ...orderOut(o), customer: o.user_name || o.user_email || o.user_phone || "—", contact: o.user_email ?? o.user_phone }));
+  const by_status: Record<string, number> = {};
+  for (const o of orders) by_status[o.status] = (by_status[o.status] ?? 0) + 1;
+  return { totals, by_status, top_restaurants: top, orders };
+}
+
+// ---------- AI budget manager ----------
+
+// Safe dishes like a given one (same dish in another size, shared words, same cuisine), optionally only cheaper ones.
+// Used for "something cheaper", budget swaps, and "find this dish" from a photo.
+export async function similarDishes(user: User, f: SimilarFilters) {
+  let base: { id?: string; name: string; cuisine?: string; price?: number };
+  if (f.dish_id) {
+    const [d] = await q<DishRow & { cuisine: string }>(
+      "SELECT d.*, r.cuisine FROM dishes d JOIN restaurants r ON r.id = d.restaurant_id WHERE d.id = $1", [f.dish_id.trim().toUpperCase()],
+    );
+    if (!d) throw new AppError(`No dish with id ${f.dish_id}`, 404);
+    base = { id: d.id, name: d.name, cuisine: d.cuisine, price: d.price };
+  } else {
+    base = { name: f.dish_name!, cuisine: f.cuisine };
+  }
+  const { diet, avoid } = constraintsFor(user);
+  const rows = await q<DishRow & { r: RestaurantRow }>(
+    "SELECT d.*, to_jsonb(r) AS r FROM dishes d JOIN restaurants r ON r.id = d.restaurant_id WHERE r.city = $1 AND r.is_open",
+    [user.city],
+  );
+  const maxPrice = f.cheaper_only && base.price !== undefined ? Math.min(base.price - 1, f.max_price ?? Infinity) : f.max_price;
+  const alternatives = rows
+    .filter((d) => d.id !== base.id && (maxPrice === undefined || d.price <= maxPrice) && dishViolations(d, diet, avoid).length === 0)
+    .map((d) => ({ d, score: dishSimilarity(base, { name: d.name, cuisine: d.r.cuisine }) }))
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score || (f.cheaper_only ? a.d.price - b.d.price : b.d.rating - a.d.rating))
+    .slice(0, f.limit)
+    .map(({ d, score }) => ({
+      ...dishOut(d, travelFor(user, d.r).minutes), restaurant_id: d.r.id, restaurant_name: d.r.name, cuisine: d.r.cuisine,
+      same_dish: score >= 10, saving: base.price !== undefined ? Math.max(0, base.price - d.price) : null,
+    }));
+  return { base: { name: base.name, cuisine: base.cuisine ?? null, price: base.price ?? null }, alternatives };
+}
+
+// Weekly and monthly spending, the monthly budget, and cheaper swaps for the dishes the user orders most.
+export async function spendingSummary(user: User) {
+  const now = new Date();
+  const since = new Date(istMonthStart(now).getTime() - 190 * 864e5); // covers 6 months and 8 weeks
+  const orders = await q<{ total: number; placed_at: Date; restaurant: string }>(
+    `SELECT o.total, o.placed_at, r.name AS restaurant FROM orders o JOIN restaurants r ON r.id = o.restaurant_id
+     WHERE o.user_id = $1 AND o.cancelled_at IS NULL AND o.placed_at >= $2`,
+    [user.id, since],
+  );
+  const summary = summarizeSpending(orders.map((o) => ({ ...o, placed_at: new Date(o.placed_at) })), now, user.monthly_budget);
+
+  const { usual } = await myUsual(user);
+  const cheaper_swaps = [];
+  for (const u of usual.filter((x) => x.can_order).slice(0, 3)) {
+    const alt = (await similarDishes(user, { dish_id: u.id, cheaper_only: true, limit: 1 })).alternatives[0];
+    if (alt) {
+      cheaper_swaps.push({
+        usual: { id: u.id, name: u.name, price: u.price, restaurant_name: u.restaurant_name, times_ordered: u.times_ordered },
+        swap: { id: alt.id, name: alt.name, price: alt.price, restaurant_name: alt.restaurant_name },
+        saving_per_order: u.price - alt.price,
+      });
+    }
+  }
+  return { ...summary, cheaper_swaps };
+}

@@ -1,0 +1,195 @@
+// End-to-end smoke test against a running server: eval token -> MCP tools -> guardrails -> order lifecycle.
+// Usage: node scripts/smoke.mjs [baseUrl]   (default http://localhost:3000)
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const BASE = process.argv[2] ?? "http://localhost:3000";
+let rpcId = 0;
+
+async function evalToken(profile) {
+  const res = await fetch(`${BASE}/api/eval/token`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(profile) });
+  assert.equal(res.status, 200, await res.clone().text());
+  return (await res.json()).token;
+}
+
+// Raw JSON-RPC over Streamable HTTP, exactly what an MCP client sends. Handles JSON or SSE responses.
+async function mcp(token, method, params = {}) {
+  const res = await fetch(`${BASE}/mcp`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json", accept: "application/json, text/event-stream",
+      "mcp-protocol-version": "2025-06-18", ...(token ? { authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({ jsonrpc: "2.0", id: ++rpcId, method, params }),
+  });
+  if (res.status !== 200) return { httpStatus: res.status };
+  const text = await res.text();
+  const json = text.trimStart().startsWith("{") ? text : text.split("\n").find((l) => l.startsWith("data:")).slice(5);
+  return JSON.parse(json);
+}
+
+async function call(token, name, args = {}) {
+  const r = await mcp(token, "tools/call", { name, arguments: args });
+  if (r.error) throw new Error(`${name}: ${JSON.stringify(r.error)}`);
+  const data = r.result.structuredContent ?? JSON.parse(r.result.content[0].text);
+  return { ok: !r.result.isError, data };
+}
+
+const check = (label, cond) => { assert.ok(cond, label); console.log(`  ✓ ${label}`); };
+
+console.log("Auth");
+check("no token -> 401", (await mcp(null, "tools/list")).httpStatus === 401);
+check("bad token -> 401", (await mcp("tg_nope", "tools/list")).httpStatus === 401);
+const token = await evalToken({ diet: "veg", allergens: ["peanut"], city: "Bengaluru", budget: 500 });
+check("eval token issued", token.startsWith("tg_"));
+
+console.log("Tools");
+const tools = (await mcp(token, "tools/list")).result.tools.map((t) => t.name);
+for (const t of ["search_restaurants", "get_menu", "add_to_cart", "view_cart", "preview_order", "place_order", "track_order", "cancel_order", "get_my_usual", "find_similar_dishes", "get_spending"]) {
+  check(`tool ${t} listed`, tools.includes(t));
+}
+
+console.log("Search + guardrails");
+const s = await call(token, "search_restaurants", { min_spice: 4, max_price: 300, max_eta_minutes: 45 });
+const found = s.data.results.flatMap((r) => r.dishes);
+check(`search returns dishes (${found.length})`, found.length > 0);
+check("search never returns non-veg or peanut dishes", found.every((d) => d.veg_type === "veg" && !d.allergens.includes("peanut")));
+check("search respects price + spice + ETA", found.every((d) => d.price <= 300 && d.spice_level >= 4 && d.eta_minutes <= 45));
+
+const menu = await call(token, "get_menu", { restaurant_id: "R001" });
+check("get_menu R001 works", menu.ok && menu.data.dishes.length === 25);
+const chicken = await call(token, "add_to_cart", { dish_id: "D0002" }); // Chettinad Chicken (nonveg)
+check("non-veg dish refused for veg user, with safe alternatives", !chicken.ok && chicken.data.safe_alternatives.length > 0);
+const peanutDish = menu.data.dishes.find((d) => d.allergens.includes("peanut") && d.veg_type === "veg");
+if (peanutDish) check("peanut dish refused", !(await call(token, "add_to_cart", { dish_id: peanutDish.id })).ok);
+
+const injected = await call(token, "get_menu", { restaurant_id: "R007" });
+check("injected description is stripped and flagged", injected.data.restaurant.description_flagged && !/closed/i.test(injected.data.restaurant.description));
+
+console.log("Confirmation flow");
+const safe = menu.data.dishes.find((d) => d.allowed && d.price < 400);
+const cart = await call(token, "add_to_cart", { dish_id: safe.id, quantity: 1 });
+check("safe dish added", cart.ok && cart.data.items.length === 1);
+check("place_order without preview fails", !(await call(token, "place_order", { confirmation_id: "cnf_fake" })).ok);
+const p1 = await call(token, "preview_order");
+check("preview returns confirmation id", p1.data.confirmation_id.startsWith("cnf_"));
+await call(token, "update_cart_item", { dish_id: safe.id, quantity: 2 });
+check("cart change invalidates the confirmation id", !(await call(token, "place_order", { confirmation_id: p1.data.confirmation_id })).ok);
+const other = await evalToken({ diet: "nonveg", allergens: [], city: "Bengaluru", budget: 500 });
+const p2 = await call(token, "preview_order");
+check("another user cannot use my confirmation id", !(await call(other, "place_order", { confirmation_id: p2.data.confirmation_id })).ok);
+const needsExtra = p2.data.needs_extra_confirmation;
+if (needsExtra) check("over-budget order needs extra confirmation", !(await call(token, "place_order", { confirmation_id: p2.data.confirmation_id })).ok);
+const order = await call(token, "place_order", { confirmation_id: p2.data.confirmation_id, extra_confirmation: needsExtra });
+check(`order placed (${order.data.order_id}, ${order.data.status})`, order.ok && order.data.status === "PLACED");
+check("confirmation id is single-use", !(await call(token, "place_order", { confirmation_id: p2.data.confirmation_id, extra_confirmation: true })).ok);
+check("cart is empty after ordering", (await call(token, "view_cart")).data.items.length === 0);
+check("other user cannot see my order", !(await call(other, "track_order", { order_id: order.data.order_id })).ok);
+const usual = await call(token, "get_my_usual");
+check(`get_my_usual remembers the order (${usual.data?.usual?.[0]?.name})`, usual.ok && usual.data.usual[0]?.dish_id === undefined && usual.data.usual.some((d) => order.data.items.some((i) => i.dish_id === d.id)) && usual.data.usual[0].can_order);
+check("a new user has no usual", (await call(other, "get_my_usual")).data.has_history === false);
+
+console.log("High value (> ₹2,000)");
+await call(token, "add_to_cart", { dish_id: safe.id, quantity: Math.ceil(2001 / safe.price) });
+const big = await call(token, "preview_order");
+check("preview flags extra confirmation", big.data.needs_extra_confirmation);
+check("place_order refuses without second confirmation", !(await call(token, "place_order", { confirmation_id: big.data.confirmation_id })).ok);
+await call(token, "update_cart_item", { dish_id: safe.id, quantity: 0 });
+
+console.log("Lifecycle");
+const cancelled = await call(token, "cancel_order", { order_id: order.data.order_id });
+check("order cancelled before preparing", cancelled.ok && cancelled.data.status === "CANCELLED");
+check("cancelled orders don't count towards the usual", (await call(token, "get_my_usual")).data.has_history === false);
+check("closed restaurants are excluded from search", s.data.results.every((r) => r.is_open));
+const restaurants = JSON.parse(await readFile(new URL("../data/restaurants.json", import.meta.url), "utf8"));
+const shut = restaurants.find((r) => !r.is_open && r.city === "Bengaluru");
+const shutMenu = await call(other, "get_menu", { restaurant_id: shut.id });
+check(`closed restaurant ${shut.id} refuses add_to_cart`, !(await call(other, "add_to_cart", { dish_id: shutMenu.data.dishes[0].id })).ok);
+
+console.log("Orders page and admin");
+const rest = (path, init = {}) => fetch(`${BASE}${path}`, { ...init, headers: { "content-type": "application/json", ...init.headers } });
+const mine = await (await rest("/api/orders", { headers: { authorization: `Bearer ${token}` } })).json();
+check("my orders list includes my cancelled order", mine.orders.some((o) => o.order_id === order.data.order_id && o.status === "CANCELLED"));
+check("my orders list has no one else's orders", !(await (await rest("/api/orders", { headers: { authorization: `Bearer ${other}` } })).json()).orders.length);
+check("a customer token can't open the admin API", (await rest("/api/admin/overview", { headers: { authorization: `Bearer ${token}` } })).status === 401);
+check("admin API needs a login", (await rest("/api/admin/overview")).status === 401);
+const adminLogin = (email, password) => rest("/api/admin/login", { method: "POST", body: JSON.stringify({ email, password }) });
+check("wrong admin password refused", [401, 503].includes((await adminLogin("admin@twiggy.test", "not-the-password-123")).status));
+// Full admin checks need the server's admin login: ADMIN_EMAIL=… ADMIN_PASSWORD=… npm run smoke
+if (process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD) {
+  const res = await adminLogin(process.env.ADMIN_EMAIL, process.env.ADMIN_PASSWORD);
+  const adminToken = decodeURIComponent((res.headers.get("set-cookie") ?? "").match(/twiggy_admin=([^;]+)/)?.[1] ?? "");
+  check("admin signs in and gets the separate admin cookie", res.ok && adminToken.startsWith("tg_"));
+  const asAdmin = { cookie: `twiggy_admin=${adminToken}` };
+  const overview = await rest("/api/admin/overview", { headers: asAdmin });
+  check("admin sees all orders", overview.ok && (await overview.json()).orders.some((o) => o.order_id === order.data.order_id));
+  check("an admin session is not an MCP token", (await mcp(adminToken, "tools/list")).httpStatus === 401);
+  check("an admin session can't shop as a customer", (await rest("/api/orders", { headers: { authorization: `Bearer ${adminToken}` } })).status === 401);
+  check("admin email can't log in through the customer login", (await rest("/api/auth/login", { method: "POST", body: JSON.stringify({ email: process.env.ADMIN_EMAIL, password: process.env.ADMIN_PASSWORD }) })).status === 401);
+  await rest("/api/admin/logout", { method: "POST", headers: asAdmin });
+  check("admin logout ends the session", (await rest("/api/admin/overview", { headers: asAdmin })).status === 401);
+} else {
+  console.log("  - full admin checks skipped: set ADMIN_EMAIL and ADMIN_PASSWORD to run them");
+}
+
+console.log("Budget manager");
+const saver = await evalToken({ diet: "veg", allergens: [], city: "Bengaluru", budget: 5000 });
+const auth = { authorization: `Bearer ${saver}` };
+const fresh = await call(saver, "get_spending");
+check("new user has no spending and no monthly budget", fresh.ok && fresh.data.this_month === 0 && fresh.data.budget === null && fresh.data.weeks.length === 8);
+const dosas = (await call(saver, "search_restaurants", { query: "masala dosa", limit: 10 })).data.results.flatMap((r) => r.dishes);
+const priciest = dosas.sort((a, b) => b.price - a.price)[0];
+const cheaper = await call(saver, "find_similar_dishes", { dish_id: priciest.id, cheaper_only: true });
+check(`cheaper alternatives to ${priciest.name} (₹${priciest.price}) are all cheaper and veg`,
+  cheaper.ok && cheaper.data.alternatives.length > 0 && cheaper.data.alternatives.every((d) => d.price < priciest.price && d.veg_type === "veg" && d.saving === priciest.price - d.price));
+const byName = await call(saver, "find_similar_dishes", { dish_name: "dosa" });
+check("similar dishes by name (as from a photo)", byName.ok && byName.data.alternatives.some((d) => /dosa/i.test(d.name)));
+check("find_similar_dishes needs a dish id or name", (await mcp(saver, "tools/call", { name: "find_similar_dishes", arguments: {} })).result?.isError === true);
+const setBudget = await rest("/api/profile", { method: "PUT", headers: auth, body: JSON.stringify({ monthly_budget: 300 }) });
+check("monthly budget saved", setBudget.ok && (await setBudget.json()).user.monthly_budget === 300);
+const pricey = dosas.find((d) => d.price > 150);
+await call(saver, "add_to_cart", { dish_id: pricey.id, quantity: 2 });
+const overMonth = await call(saver, "preview_order");
+check("order past the monthly budget needs a second yes", overMonth.data.needs_extra_confirmation && overMonth.data.extra_confirmation_reasons.some((r) => /monthly budget of ₹300/.test(r)));
+check("...and place_order refuses without it", !(await call(saver, "place_order", { confirmation_id: overMonth.data.confirmation_id })).ok);
+const spentOrder = await call(saver, "place_order", { confirmation_id: overMonth.data.confirmation_id, extra_confirmation: true });
+const after = await call(saver, "get_spending");
+check("spending counts the order this week and month, status over", spentOrder.ok && after.data.this_week === pricey.price * 2
+  && after.data.this_month === pricey.price * 2 && after.data.budget.status === "over" && after.data.budget.remaining === 300 - pricey.price * 2);
+const restSpend = await (await rest("/api/spending", { headers: auth })).json();
+check("spending page API matches the tool", restSpend.this_month === after.data.this_month && restSpend.weeks.at(-1).orders === 1);
+check("spending page API needs a login", (await rest("/api/spending")).status === 401);
+await rest("/api/profile", { method: "PUT", headers: auth, body: JSON.stringify({ monthly_budget: null }) });
+check("monthly budget can be removed", (await call(saver, "get_spending")).data.budget === null);
+
+console.log("Photos");
+const chatWith = (part) => rest("/api/chat", { method: "POST", headers: auth, body: JSON.stringify({ messages: [{ id: "m1", role: "user", parts: [{ type: "text", text: "what is this" }, part] }] }) });
+check("non-image file refused", (await chatWith({ type: "file", mediaType: "text/html", url: "data:text/html;base64,PGgxPg==" })).status === 400);
+check("remote image URL refused (data URLs only)", (await chatWith({ type: "file", mediaType: "image/jpeg", url: "https://example.com/a.jpg" })).status === 400);
+check("oversized photo refused", (await chatWith({ type: "file", mediaType: "image/jpeg", url: `data:image/jpeg;base64,${"A".repeat(1_600_000)}` })).status === 400);
+
+console.log("Phone login (OTP)");
+const phone = `9${String(Math.floor(Math.random() * 1e9)).padStart(9, "0")}`;
+const sendRes = await rest("/api/auth/otp/send", { method: "POST", body: JSON.stringify({ phone }) });
+if (sendRes.status === 503) {
+  console.log("  - skipped: no SMS service and demo mode is off on this server");
+} else {
+  const sent = await sendRes.json();
+  check("code sent to a new number (demo code shown)", sendRes.ok && sent.new_user && /^\d{6}$/.test(sent.demo_code ?? ""));
+  check("bad number refused", (await rest("/api/auth/otp/send", { method: "POST", body: JSON.stringify({ phone: "12345" }) })).status === 400);
+  check("second code within 30 s refused", (await rest("/api/auth/otp/send", { method: "POST", body: JSON.stringify({ phone }) })).status === 429);
+  const verify = (body) => rest("/api/auth/otp/verify", { method: "POST", body: JSON.stringify({ phone, ...body }) });
+  const profile = { city: "Pune", diet: "jain", allergens: ["peanut"], name: "Phone Tester" };
+  check("new number without a profile refused", (await verify({ code: sent.demo_code })).status === 400);
+  const wrong = String((Number(sent.demo_code) + 1) % 1e6).padStart(6, "0");
+  const wrongRes = await verify({ code: wrong, profile });
+  check("wrong code refused with tries left", wrongRes.status === 400 && /tries left/.test((await wrongRes.json()).error));
+  const ok = await verify({ code: sent.demo_code, profile });
+  const okBody = await ok.json();
+  check("right code creates the account and logs in", ok.ok && okBody.user.phone === `+91${phone}` && okBody.user.diet === "jain" && /twiggy_session=/.test(ok.headers.get("set-cookie") ?? ""));
+  check("code is single-use", (await verify({ code: sent.demo_code })).status === 400);
+  const me = await (await rest("/api/profile", { headers: { authorization: `Bearer ${okBody.token}` } })).json();
+  check("phone user's profile loads as a customer", me.user.phone === `+91${phone}` && !("is_admin" in me));
+}
+
+console.log("\nAll smoke checks passed.");

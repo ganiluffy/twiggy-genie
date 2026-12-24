@@ -1,0 +1,97 @@
+import { Pool } from "pg";
+import restaurants from "@/data/restaurants.json";
+import dishes from "@/data/dishes.json";
+
+// Postgres (Neon) when DATABASE_URL is set; otherwise an embedded Postgres (PGlite) in ./.pglite for local dev.
+// Both expose query(text, params) -> { rows }, so the rest of the app doesn't care which one runs.
+type Db = { query: (text: string, params?: unknown[]) => Promise<{ rows: unknown[] }>; exec?: (sql: string) => Promise<unknown> };
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS restaurants (
+  id text PRIMARY KEY, name text NOT NULL, city text NOT NULL, cuisine text NOT NULL, description text NOT NULL,
+  lat double precision NOT NULL, lng double precision NOT NULL, rating double precision NOT NULL,
+  open_hours text NOT NULL, is_open boolean NOT NULL, price_band int NOT NULL
+);
+CREATE TABLE IF NOT EXISTS dishes (
+  id text PRIMARY KEY, restaurant_id text NOT NULL REFERENCES restaurants(id), name text NOT NULL,
+  veg_type text NOT NULL CHECK (veg_type IN ('veg', 'egg', 'nonveg')), jain_friendly boolean NOT NULL,
+  spice_level int NOT NULL, allergens text[] NOT NULL, price int NOT NULL, prep_minutes int NOT NULL,
+  rating double precision NOT NULL
+);
+CREATE INDEX IF NOT EXISTS dishes_restaurant_idx ON dishes (restaurant_id);
+CREATE TABLE IF NOT EXISTS users (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), email text UNIQUE NOT NULL, password_hash text,
+  name text NOT NULL DEFAULT '', address text NOT NULL DEFAULT '', city text NOT NULL,
+  lat double precision NOT NULL, lng double precision NOT NULL,
+  diet text NOT NULL CHECK (diet IN ('veg', 'jain', 'eggetarian', 'nonveg')),
+  allergens text[] NOT NULL DEFAULT '{}', budget int NOT NULL DEFAULT 500 CHECK (budget > 0),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+-- Phone login: an account has an email (password login), a phone (OTP login) or both.
+ALTER TABLE users ALTER COLUMN email DROP NOT NULL;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS phone text UNIQUE;
+-- Roles: customers sign up in the app; admin accounts exist only through the admin login (ADMIN_EMAIL).
+ALTER TABLE users ADD COLUMN IF NOT EXISTS role text NOT NULL DEFAULT 'customer' CHECK (role IN ('customer', 'admin'));
+-- AI budget manager: an optional monthly food budget.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS monthly_budget int CHECK (monthly_budget > 0);
+CREATE TABLE IF NOT EXISTS otps (
+  phone text PRIMARY KEY, code_hash text NOT NULL, expires_at timestamptz NOT NULL,
+  attempts int NOT NULL DEFAULT 0, sent_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS tokens (
+  hash text PRIMARY KEY, user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind text NOT NULL CHECK (kind IN ('session', 'mcp')), expires_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+-- 'admin' sessions come only from the admin login and are kept apart from customer sessions and MCP tokens.
+ALTER TABLE tokens DROP CONSTRAINT IF EXISTS tokens_kind_check;
+ALTER TABLE tokens ADD CONSTRAINT tokens_kind_check CHECK (kind IN ('session', 'mcp', 'admin'));
+CREATE TABLE IF NOT EXISTS cart_items (
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE, dish_id text NOT NULL REFERENCES dishes(id),
+  qty int NOT NULL CHECK (qty BETWEEN 1 AND 50), added_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, dish_id)
+);
+CREATE TABLE IF NOT EXISTS previews (
+  id text PRIMARY KEY, user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  cart_hash text NOT NULL, total int NOT NULL, needs_extra_confirmation boolean NOT NULL,
+  expires_at timestamptz NOT NULL, used_at timestamptz
+);
+CREATE TABLE IF NOT EXISTS orders (
+  id text PRIMARY KEY, user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  restaurant_id text NOT NULL REFERENCES restaurants(id), items jsonb NOT NULL, total int NOT NULL,
+  prep_minutes int NOT NULL, travel_minutes int NOT NULL, address text NOT NULL,
+  placed_at timestamptz NOT NULL DEFAULT now(), cancelled_at timestamptz
+);
+CREATE INDEX IF NOT EXISTS orders_user_idx ON orders (user_id, placed_at DESC);
+`;
+
+async function connect(): Promise<Db> {
+  let db: Db;
+  if (process.env.DATABASE_URL) {
+    db = new Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
+    await db.query(SCHEMA); // pg runs multiple statements when there are no params
+  } else {
+    const { PGlite } = await import("@electric-sql/pglite");
+    db = new PGlite(".pglite") as unknown as Db;
+    await db.exec!(SCHEMA);
+  }
+  // Seed once from the provided dataset; ON CONFLICT makes concurrent cold starts safe.
+  const { rows } = await db.query("SELECT count(*)::int AS n FROM dishes");
+  if ((rows[0] as { n: number }).n === 0) {
+    await db.query("INSERT INTO restaurants SELECT * FROM jsonb_populate_recordset(null::restaurants, $1::jsonb) ON CONFLICT DO NOTHING", [JSON.stringify(restaurants)]);
+    await db.query("INSERT INTO dishes SELECT * FROM jsonb_populate_recordset(null::dishes, $1::jsonb) ON CONFLICT DO NOTHING", [JSON.stringify(dishes)]);
+  }
+  return db;
+}
+
+// One connection per server process (survives Next.js hot reload in dev).
+const g = globalThis as { _twiggyDb?: Promise<Db> };
+
+export async function q<T = Record<string, unknown>>(text: string, params: unknown[] = []): Promise<T[]> {
+  g._twiggyDb ??= connect().catch((e) => {
+    g._twiggyDb = undefined; // retry on the next request instead of caching the failure
+    throw e;
+  });
+  const db = await g._twiggyDb;
+  return (await db.query(text, params)).rows as T[];
+}
