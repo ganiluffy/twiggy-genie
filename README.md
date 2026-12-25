@@ -10,7 +10,7 @@ Also: phone number login with a one-time code (`/login`), every order with live 
 
 ## Live link and test logins
 
-- **Live app:** `<add the Vercel URL here after deploy>` (MCP endpoint: `<live URL>/mcp`)
+- **Live app:** https://twiggy-genie-iota-kohl.vercel.app (MCP endpoint: `https://twiggy-genie-iota-kohl.vercel.app/mcp`)
 - **Customer:** open `/login`, enter any 10-digit mobile number (for example `9000000001`) and pick a city and diet. Demo mode shows the 6-digit code on screen, so no SMS is needed. Or sign up with email and password.
 - **MCP / automated tests:** `POST /api/eval/token` (see [Get a test token](#get-a-test-token)) returns a bearer token for a fresh user with any profile.
 - **Admin (`/admin/login`):** the admin email and password are given in the submission form, not in this public repo, because the admin sees every customer's orders.
@@ -21,7 +21,7 @@ Also: phone number login with a one-time code (`/login`), every order with live 
 |---|---|---|
 | M1 Auth and profile (email + password, phone OTP; address, diet, allergens, budget; per-user carts and orders) | ✅ Done | `lib/auth.ts`, `lib/otp.ts`, `/profile` |
 | M2 Commerce API (filters, ETA = prep + distance travel, lifecycle simulator, closed restaurants refuse orders) | ✅ Done | `lib/commerce.ts`, `lib/rules.ts` |
-| M3 MCP server (required tools with typed schemas, bearer auth, confirmation id required) | ✅ Done; tested with the AI SDK MCP client (`npm run check:genie`) and `npm run smoke`. Claude Desktop on the live link: to do after deploy | `app/mcp/route.ts`, `lib/mcp-tools.ts` |
+| M3 MCP server (required tools with typed schemas, bearer auth, confirmation id required) | ✅ Done; tested with the AI SDK MCP client (`npm run check:genie`) and `npm run smoke`. On the live link: MCP Inspector (CLI) listed all 13 tools and placed an order; `place_order` with a fake or reused id is refused, no token gets 401 | `app/mcp/route.ts`, `lib/mcp-tools.ts` |
 | M4 Genie agent (multi-turn edits, one clarifying question, preview then "yes") | ✅ Done | `lib/genie.ts`, `lib/confirm.ts` |
 | M5 Guardrails in code (allergen, diet, ₹2,000 second ask, injected text) | ✅ Done | `lib/rules.ts`, `lib/commerce.ts` |
 | M6 Evals (40 intents, success, violations, tool calls, latency, cost) | ✅ Done; latest full run 39/40, see [Evals](#evals-m6) | `scripts/eval.mts` |
@@ -53,7 +53,7 @@ With no `DATABASE_URL`, an embedded Postgres (PGlite) is created in `./.pglite`.
 ## Get a test token
 
 ```bash
-curl -X POST http://localhost:3000/api/eval/token \
+curl -X POST https://twiggy-genie-iota-kohl.vercel.app/api/eval/token \
   -H "content-type: application/json" \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
 # -> {"token":"tg_..."}
