@@ -225,14 +225,14 @@ export default function ChatPage() {
     if (n === "place_order" && !toolResult(p as ToolPart).error && toolResult(p as ToolPart).done) lastPreviewKey = "";
   }
 
-  if (!profile) return <main className="grid h-dvh place-items-center text-sm text-dust">Setting the table…</main>;
+  if (!profile) return <main className="grid h-dvh md:h-[calc(100dvh-4rem)] place-items-center text-sm text-dust">Setting the table…</main>;
 
   const hour = Number(new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", hourCycle: "h23" }));
   const itemCount = cart?.items.reduce((s, i) => s + i.qty, 0) ?? 0;
   const addDish = (d: Dish, r: Restaurant) => send(`Add 1 × ${d.name} from ${r.name} (dish ${d.id})`);
 
   return (
-    <div className="flex h-dvh flex-col">
+    <div className="flex h-dvh flex-col md:h-[calc(100dvh-4rem)]">
       <header className="flex items-center gap-3 px-3 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))]">
         <button onClick={() => setSheet("menu")} aria-label="Open menu" className="grid size-10 place-items-center rounded-full bg-kadai hover:bg-steam"><Svg d={Icon.menu} /></button>
         <Link href="/profile" className="min-w-0 flex-1 text-center">
