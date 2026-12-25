@@ -81,7 +81,7 @@ export default function AdminPage() {
           <div className="flex flex-wrap gap-2">
             {["ALL", ...STATUS].map((s) => (
               <button key={s} onClick={() => setFilter(s)} aria-pressed={filter === s}
-                className={`rounded-full px-3 py-1 text-xs capitalize ${filter === s ? "bg-haldi text-tawa" : "bg-steam text-dust"}`}>
+                className={`rounded-full px-3 py-1 text-xs capitalize ${filter === s ? "bg-haldi text-ink" : "bg-steam text-dust"}`}>
                 {s === "ALL" ? `all (${data.orders.length})` : `${label(s)} (${data.by_status[s] ?? 0})`}
               </button>
             ))}

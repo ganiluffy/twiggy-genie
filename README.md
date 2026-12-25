@@ -6,7 +6,7 @@ Order food from any AI assistant over MCP. Three pieces in one Next.js app:
 - **Twiggy MCP server**: Streamable HTTP at `/mcp`, one bearer token per user.
 - **Genie**: web chat agent (`/chat`) that connects to the same `/mcp` server with the user's own token. Streaming replies, visible tool calls, live cart panel, confirmation card.
 
-Also: phone number login with a one-time code (`/login`), every order with live status and cancel (`/orders`), an AI budget manager with weekly and monthly spending (`/spending`), group orders from a shared link (`/group/…`), ordering from a food photo, voice in 9 Indian languages, and an admin dashboard of all orders across users (`/admin`).
+Also: phone number login with a one-time code (`/login`), every order with live status and cancel (`/orders`), an AI budget manager with weekly and monthly spending (`/spending`), group orders from a shared link (`/group/…`), ordering from a food photo, voice in 9 Indian languages, light and dark themes (follows the device, switch in the menu), and an admin dashboard of all orders across users (`/admin`).
 
 ## Live link and test logins
 

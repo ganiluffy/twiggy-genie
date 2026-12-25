@@ -50,7 +50,7 @@ export default function LoginPage() {
     });
   }
 
-  const tab = (active: boolean) => `flex-1 rounded-full py-2 text-sm font-medium ${active ? "bg-haldi text-tawa" : "bg-steam text-dust"}`;
+  const tab = (active: boolean) => `flex-1 rounded-full py-2 text-sm font-medium ${active ? "bg-haldi text-ink" : "bg-steam text-dust"}`;
   const showProfile = (method === "phone" && sent?.new_user) || (method === "email" && mode === "signup");
   const cta = method === "phone"
     ? !sent ? "Send code" : sent.new_user ? "Verify and create account" : "Verify and log in"
@@ -112,7 +112,7 @@ export default function LoginPage() {
 
         {showProfile && <ProfileFields value={profile} onChange={setProfile} />}
         {error && <p role="alert" className="text-sm text-chilli">{error}</p>}
-        <button disabled={busy} className="mt-2 rounded-full bg-haldi py-2.5 font-semibold text-tawa hover:brightness-110 disabled:opacity-50">
+        <button disabled={busy} className="mt-2 rounded-full bg-haldi py-2.5 font-semibold text-ink hover:brightness-110 disabled:opacity-50">
           {busy ? "Please wait…" : cta}
         </button>
       </form>

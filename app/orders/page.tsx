@@ -44,7 +44,7 @@ export default function OrdersPage() {
       ) : !orders.length ? (
         <div className="grid gap-3 rounded-3xl border border-steam bg-kadai p-6">
           <p className="text-dust">No orders yet.</p>
-          <Link href="/chat" className="w-fit rounded-full bg-haldi px-5 py-2 font-semibold text-tawa">Ask Genie for something to eat</Link>
+          <Link href="/chat" className="w-fit rounded-full bg-haldi px-5 py-2 font-semibold text-ink">Ask Genie for something to eat</Link>
         </div>
       ) : (
         <div className="grid gap-4">

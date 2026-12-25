@@ -138,7 +138,7 @@ export default function SpendingPage() {
           <label htmlFor="mb" className="text-dust">Monthly food budget ₹</label>
           <input id="mb" inputMode="numeric" pattern="[0-9]*" value={budgetInput} onChange={(e) => setBudgetInput(e.target.value.replace(/\D/g, ""))}
             placeholder="e.g. 4000" className="w-28 rounded-xl border-steam bg-tawa font-mono" />
-          <button className="rounded-full bg-haldi px-4 py-2 font-semibold text-tawa hover:brightness-110">Save</button>
+          <button className="rounded-full bg-haldi px-4 py-2 font-semibold text-ink hover:brightness-110">Save</button>
           {msg && <span role="status" className="text-dust">{msg}</span>}
         </form>
       </section>

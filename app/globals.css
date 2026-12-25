@@ -1,23 +1,55 @@
 @import "tailwindcss";
 
-/* Twiggy palette: a warm cast-iron kitchen at night, lit by turmeric. */
+/* Twiggy palette. Dark: a warm cast-iron kitchen at night, lit by turmeric.
+   Light: the same kitchen by day, on steel and cotton. The theme is set on <html data-theme>. */
 @theme inline {
-  --color-tawa: #1c1a17;    /* page: seasoned cast-iron */
-  --color-kadai: #26231f;   /* cards and surfaces */
-  --color-steam: #3a352e;   /* borders, raised controls */
-  --color-rice: #f3ece0;    /* text */
-  --color-dust: #a89f91;    /* secondary text */
-  --color-haldi: #f2b233;   /* turmeric: primary action, Genie */
-  --color-mint: #6cc79a;    /* safe, veg, checks */
-  --color-chilli: #e8604a;  /* spice, warnings, blocks */
+  --color-tawa: var(--tawa);     /* page */
+  --color-kadai: var(--kadai);   /* cards and surfaces */
+  --color-steam: var(--steam);   /* borders, raised controls */
+  --color-rice: var(--rice);     /* text */
+  --color-dust: var(--dust);     /* secondary text */
+  --color-haldi: var(--haldi);   /* turmeric: primary action, Genie */
+  --color-mint: var(--mint);     /* safe, veg, checks */
+  --color-chilli: var(--chilli); /* spice, warnings, blocks */
+  --color-ink: #1c1a17;          /* text on turmeric and chilli fills, and on the paper bill: same in both themes */
+  --color-paper: #f3ece0;        /* the bill card is always paper */
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
   --font-display: var(--font-bricolage);
 }
 
-html {
+:root {
   color-scheme: dark;
+  --tawa: #1c1a17;
+  --kadai: #26231f;
+  --steam: #3a352e;
+  --rice: #f3ece0;
+  --dust: #a89f91;
+  --haldi: #f2b233;
+  --mint: #6cc79a;
+  --chilli: #e8604a;
 }
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --tawa: #f6f1e8;
+  --kadai: #fffcf7;
+  --steam: #e4dacb;
+  --rice: #221d17;
+  --dust: #685f53;
+  --haldi: #f2b233;
+  --mint: #1f7a4a;
+  --chilli: #c2412b;
+}
+
+/* Turmeric fills stay bright in light mode, but turmeric text on a light page is unreadable, so text gets a deeper shade. */
+:root[data-theme="light"] :is(.text-haldi, .hover\:text-haldi:hover) {
+  color: #8f5600;
+}
+
+.theme-to-dark { display: none; }
+:root[data-theme="light"] .theme-to-dark { display: inline; }
+:root[data-theme="light"] .theme-to-light { display: none; }
 
 body {
   background: var(--color-tawa);
@@ -49,9 +81,9 @@ input, select, textarea {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
 
-/* Leaflet map, dark */
+/* Leaflet map (tiles darkened only in the dark theme) */
 .leaflet-container { background: var(--color-tawa); font-family: var(--font-geist-sans); }
-.leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.85) saturate(0.35) sepia(0.25); }
-.leaflet-control-attribution { background: rgb(28 26 23 / 0.8) !important; color: var(--color-dust) !important; }
+:root:not([data-theme="light"]) .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.85) saturate(0.35) sepia(0.25); }
+.leaflet-control-attribution { background: color-mix(in srgb, var(--color-tawa) 80%, transparent) !important; color: var(--color-dust) !important; }
 .leaflet-control-attribution a { color: var(--color-rice) !important; }
 .leaflet-bar a { background: var(--color-kadai) !important; color: var(--color-rice) !important; border-color: var(--color-steam) !important; }

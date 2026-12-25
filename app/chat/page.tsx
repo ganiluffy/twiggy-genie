@@ -2,6 +2,7 @@
 import { useChat } from "@ai-sdk/react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useRef, useState } from "react";
 import {
@@ -98,7 +99,7 @@ function CartView({ cart, busy, onReview }: { cart: Cart | null; busy: boolean; 
         <p className="mt-1 text-xs text-dust">₹{cart.total} of your ₹{cart.budget} budget{cart.eta_minutes ? ` · about ${cart.eta_minutes} min` : ""}</p>
       </div>
       {cart.warnings.map((w) => <p key={w} className="rounded-xl bg-chilli/10 p-2 text-xs text-chilli">{w}</p>)}
-      <button disabled={busy} onClick={onReview} className="rounded-full bg-haldi py-2.5 font-semibold text-tawa hover:brightness-110 disabled:opacity-40">Review bill</button>
+      <button disabled={busy} onClick={onReview} className="rounded-full bg-haldi py-2.5 font-semibold text-ink hover:brightness-110 disabled:opacity-40">Review bill</button>
       <GroupInvite />
     </div>
   );
@@ -241,7 +242,7 @@ export default function ChatPage() {
           </span>
         </Link>
         <button onClick={() => setSheet("cart")} aria-label={`Cart, ${itemCount} items`}
-          className={`flex h-10 items-center gap-1.5 rounded-full px-3 text-sm font-semibold lg:invisible ${itemCount ? "bg-haldi text-tawa" : "bg-kadai text-dust"}`}>
+          className={`flex h-10 items-center gap-1.5 rounded-full px-3 text-sm font-semibold lg:invisible ${itemCount ? "bg-haldi text-ink" : "bg-kadai text-dust"}`}>
           <Svg d={Icon.bag} className="size-4" />{itemCount ? <span className="font-mono">₹{cart?.total}</span> : null}
         </button>
       </header>
@@ -279,7 +280,7 @@ export default function ChatPage() {
                 </div>
               ) : (
                 <div key={m.id} className="grid grid-cols-1 gap-2">
-                  <div className="flex items-center gap-2 text-sm text-dust"><span className="grid size-6 place-items-center rounded-full bg-haldi text-xs text-tawa">✦</span>Genie</div>
+                  <div className="flex items-center gap-2 text-sm text-dust"><span className="grid size-6 place-items-center rounded-full bg-haldi text-xs text-ink">✦</span>Genie</div>
                   {m.parts.map((part, i) => {
                     const key = `${m.id}-${i}`;
                     if (part.type === "text") return part.text.trim() ? <p key={key} className="whitespace-pre-wrap leading-relaxed"><RichText text={part.text} /></p> : null;
@@ -343,10 +344,10 @@ export default function ChatPage() {
                 <Svg d={Icon.camera} />
               </button>
               <button type="button" onClick={listen} disabled={busy || listening} aria-label="Speak your order" title="Speak your order (language in the menu)"
-                className={`grid size-10 place-items-center rounded-full ${listening ? "animate-pulse bg-chilli text-tawa" : "text-dust hover:text-rice"} disabled:opacity-40`}>
+                className={`grid size-10 place-items-center rounded-full ${listening ? "animate-pulse bg-chilli text-ink" : "text-dust hover:text-rice"} disabled:opacity-40`}>
                 <Svg d={Icon.mic} />
               </button>
-              <button disabled={busy || (!input.trim() && !photo)} aria-label="Send" className="grid size-10 place-items-center rounded-full bg-haldi text-tawa disabled:bg-steam disabled:text-dust">
+              <button disabled={busy || (!input.trim() && !photo)} aria-label="Send" className="grid size-10 place-items-center rounded-full bg-haldi text-ink disabled:bg-steam disabled:text-dust">
                 <Svg d={Icon.send} />
               </button>
             </div>
@@ -371,6 +372,7 @@ export default function ChatPage() {
                 <Link href="/spending" className="rounded-xl p-2 hover:bg-steam">Spending and budget</Link>
                 <Link href="/profile" className="rounded-xl p-2 hover:bg-steam">Profile, diet and allergies</Link>
                 <Link href="/profile#mcp" className="rounded-xl p-2 hover:bg-steam">Use Twiggy in Claude or Cursor</Link>
+                <ThemeToggle className="rounded-xl p-2 text-left hover:bg-steam" />
                 <Link href="/credits" className="rounded-xl p-2 text-sm text-dust hover:bg-steam">Photo credits</Link>
                 <label className="grid gap-1 p-2 text-sm text-dust">
                   Voice language

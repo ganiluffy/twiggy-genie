@@ -78,7 +78,7 @@ export default function MapSheet({ restaurants, home, onClose, onMenu }: {
                 <p className="truncate text-xs text-dust">{r.cuisine} · ★ {r.rating} · {r.distance_km} km</p>
                 <div className="mt-1 flex items-center justify-between">
                   <span className={`text-xs ${r.is_open ? "text-mint" : "text-chilli"}`}>{r.is_open ? "Open now" : "Closed"}</span>
-                  <button onClick={(e) => { e.stopPropagation(); onMenu(r); }} className="rounded-full bg-rice px-3 py-1 text-xs font-semibold text-tawa hover:bg-haldi">See menu</button>
+                  <button onClick={(e) => { e.stopPropagation(); onMenu(r); }} className="rounded-full bg-rice px-3 py-1 text-xs font-semibold text-tawa hover:bg-haldi hover:text-ink">See menu</button>
                 </div>
               </div>
             </article>

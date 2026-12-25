@@ -1,4 +1,5 @@
 "use client";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -48,6 +49,7 @@ export default function ProfilePage() {
           <Link href="/chat" className="text-haldi underline">Back to Genie</Link>
           <Link href="/orders" className="text-haldi underline">Your orders</Link>
           <Link href="/spending" className="text-haldi underline">Spending and budget</Link>
+          <ThemeToggle className="text-dust underline" />
           <button onClick={logout} className="text-dust underline">Log out</button>
         </div>
       </div>
@@ -56,7 +58,7 @@ export default function ProfilePage() {
         <p className="text-sm text-dust">{[profile.email, profile.phone].filter(Boolean).join(" · ")}</p>
         <ProfileFields value={profile} onChange={setProfile} />
         <div className="flex items-center gap-3">
-          <button className="rounded-full bg-haldi px-5 py-2 font-semibold text-tawa hover:brightness-110">Save</button>
+          <button className="rounded-full bg-haldi px-5 py-2 font-semibold text-ink hover:brightness-110">Save</button>
           <span className="text-sm" role="status">{status}</span>
         </div>
       </form>

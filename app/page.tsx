@@ -1,11 +1,15 @@
 import Link from "next/link";
 import { DishArt, Spice, VegMark } from "@/components/Food";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 export default function Home() {
   return (
     <main className="mx-auto grid min-h-dvh w-full max-w-5xl content-center gap-12 px-5 py-12 md:grid-cols-[1.1fr_1fr] md:items-center">
       <section className="grid gap-6">
-        <p className="font-display text-lg font-bold text-haldi">Twiggy</p>
+        <div className="flex items-center justify-between gap-3">
+          <p className="font-display text-lg font-bold text-haldi">Twiggy</p>
+          <ThemeToggle className="rounded-full border border-steam px-3 py-1 text-xs text-dust hover:text-rice" />
+        </div>
         <h1 className="font-display text-5xl font-extrabold leading-[0.95] tracking-tight sm:text-7xl">
           Say what you&apos;re craving.<br /><span className="text-haldi">Genie</span> orders it.
         </h1>
@@ -13,7 +17,7 @@ export default function Home() {
           Type or speak, in English or Hinglish. Genie finds food that fits your diet, allergies and budget, shows you the bill, and orders only when you say yes.
         </p>
         <div className="flex flex-wrap gap-3">
-          <Link href="/chat" className="rounded-full bg-haldi px-6 py-3 font-semibold text-tawa hover:brightness-110">Start ordering</Link>
+          <Link href="/chat" className="rounded-full bg-haldi px-6 py-3 font-semibold text-ink hover:brightness-110">Start ordering</Link>
           <Link href="/login" className="rounded-full border border-steam px-6 py-3 font-semibold hover:border-haldi">Log in or sign up</Link>
         </div>
         <p className="text-xs text-dust">

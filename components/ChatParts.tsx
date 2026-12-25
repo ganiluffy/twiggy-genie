@@ -100,7 +100,7 @@ export function DishCarousel({ data, busy, onAdd, onMap }: {
               </div>
             </div>
             <button disabled={busy} onClick={() => onAdd(d, r)}
-              className="mx-1.5 mt-1 rounded-full bg-rice py-2 text-sm font-semibold text-tawa transition hover:bg-haldi disabled:opacity-40">
+              className="mx-1.5 mt-1 rounded-full bg-rice py-2 text-sm font-semibold text-tawa transition hover:bg-haldi hover:text-ink disabled:opacity-40">
               Add · <span className="font-mono">{rupees(d.price)}</span>
             </button>
           </article>
@@ -166,7 +166,7 @@ export function UsualCard({ data, busy, onOrder }: { data: { usual: Usual[] }; b
             {!u.can_order && <p className="text-xs text-chilli">Can&apos;t order now: {u.why_not.join(", ")}</p>}
           </div>
           {u.can_order && (
-            <button disabled={busy} onClick={() => onOrder(u)} className="rounded-full bg-rice px-3 py-1.5 text-xs font-semibold text-tawa hover:bg-haldi disabled:opacity-40">
+            <button disabled={busy} onClick={() => onOrder(u)} className="rounded-full bg-rice px-3 py-1.5 text-xs font-semibold text-tawa hover:bg-haldi hover:text-ink disabled:opacity-40">
               Order again
             </button>
           )}
@@ -180,10 +180,10 @@ export function UsualCard({ data, busy, onOrder }: { data: { usual: Usual[] }; b
 export function ConfirmCard({ data, active, onYes, onChange }: { data: Preview; active: boolean; onYes: () => void; onChange: () => void }) {
   const withinBudget = data.total <= data.budget;
   return (
-    <section className={`rise relative max-w-md overflow-hidden rounded-3xl bg-rice p-5 text-tawa ${active ? "" : "opacity-60"}`}>
-      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-tawa/50">Your bill</p>
+    <section className={`rise relative max-w-md overflow-hidden rounded-3xl border border-ink/10 bg-paper p-5 text-ink shadow-[0_10px_30px_rgb(0_0_0/0.12)] ${active ? "" : "opacity-60"}`}>
+      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-ink/50">Your bill</p>
       <h3 className="font-display text-xl font-bold">{data.restaurant?.name}</h3>
-      <ul className="my-3 grid gap-1.5 border-y border-dashed border-tawa/25 py-3 text-sm">
+      <ul className="my-3 grid gap-1.5 border-y border-dashed border-ink/25 py-3 text-sm">
         {data.items.map((i) => (
           <li key={i.dish_id} className="flex justify-between gap-3"><span>{i.qty} × {i.name}</span><span className="font-mono">{rupees(i.line_total ?? i.qty * i.price)}</span></li>
         ))}
@@ -192,7 +192,7 @@ export function ConfirmCard({ data, active, onYes, onChange }: { data: Preview; 
         <span className="text-sm">Total</span>
         <span className="font-mono text-2xl font-bold">{rupees(data.total)}</span>
       </div>
-      <p className="mt-1 text-xs text-tawa/60">Arrives in about {data.eta_minutes} min · {data.deliver_to}</p>
+      <p className="mt-1 text-xs text-ink/60">Arrives in about {data.eta_minutes} min · {data.deliver_to}</p>
       <p className="mt-2 text-xs font-medium">
         <span className="text-[#2f7d4f]">✓ Checked for your diet and allergies</span>
         {withinBudget && <span className="text-[#2f7d4f]"> · ✓ Within your {rupees(data.budget)} budget</span>}
@@ -204,10 +204,10 @@ export function ConfirmCard({ data, active, onYes, onChange }: { data: Preview; 
       )}
       {active && (
         <div className="mt-4 flex gap-2">
-          <button onClick={onYes} className="flex-1 rounded-full bg-tawa py-2.5 text-sm font-semibold text-rice hover:bg-[#3a2f1c]">
+          <button onClick={onYes} className="flex-1 rounded-full bg-ink py-2.5 text-sm font-semibold text-paper hover:bg-[#3a2f1c]">
             Place order · <span className="font-mono">{rupees(data.total)}</span>
           </button>
-          <button onClick={onChange} className="rounded-full border border-tawa/25 px-4 text-sm font-medium hover:bg-tawa/5">Change</button>
+          <button onClick={onChange} className="rounded-full border border-ink/25 px-4 text-sm font-medium hover:bg-ink/5">Change</button>
         </div>
       )}
     </section>

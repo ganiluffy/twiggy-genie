@@ -38,7 +38,7 @@ export default function AdminLoginPage() {
           <input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
         </label>
         {error && <p role="alert" className="text-sm text-chilli">{error}</p>}
-        <button disabled={busy} className="mt-2 rounded-full bg-haldi py-2.5 font-semibold text-tawa hover:brightness-110 disabled:opacity-50">
+        <button disabled={busy} className="mt-2 rounded-full bg-haldi py-2.5 font-semibold text-ink hover:brightness-110 disabled:opacity-50">
           {busy ? "Signing in…" : "Sign in as admin"}
         </button>
       </form>
