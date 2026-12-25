@@ -5,7 +5,7 @@ One Next.js app (TypeScript) deployed on Vercel, with Postgres on Neon. It holds
 ```
 Claude Desktop / Cursor / graders ──┐  Bearer token
                                      ├──► /mcp  (app/mcp/route.ts, lib/mcp-tools.ts)
-Genie web chat ── /api/chat ─────────┘        │   10 typed tools
+Genie web chat ── /api/chat ─────────┘        │   13 typed tools
    (lib/genie.ts: Gemini + AI SDK MCP client)  ▼
                                      lib/commerce.ts  ── search, menu, cart, preview, order, track, cancel
 Browser / curl ── /api/* REST ──────►       │
@@ -28,6 +28,7 @@ Browser / curl ── /api/* REST ──────►       │
 | `lib/moment.ts` | Meal of the day and current weather (Open-Meteo) for suggestions. |
 | `lib/fallback.ts` | Tries the next model when one is busy or out of quota. `genieModel()` in `lib/genie.ts` builds the chain over every key × model, starting at the next key each request (round robin). |
 | `lib/otp.ts`, `app/api/auth/otp/*` | Phone login: hashed 6-digit codes, 5-minute expiry, 5 tries, 30-second resend limit, single use. SMS through Twilio, or demo mode. |
+| `app/group/[id]`, `app/api/group` | Group orders: the host's share link, a public page where friends add dishes into the host's cart through `addToCart()` (host's guardrails), names stored in `cart_items.added_by`. Same as the `start_group_order` MCP tool. |
 | `app/spending`, `app/api/spending` | AI budget manager: weekly and monthly charts, monthly budget, cheaper swaps. Same data as the `get_spending` MCP tool (`spendingSummary()` in `lib/commerce.ts`). |
 | `app/orders`, `app/admin`, `app/admin/login`, `app/api/admin/*` | The user's own orders (live status, cancel), and the admin dashboard of all orders. Role-based: `users.role` is `customer` or `admin`; the admin account comes only from `ADMIN_EMAIL`/`ADMIN_PASSWORD` via `adminLogin()` in `lib/auth.ts`, which issues an `admin` token kind kept apart from customer sessions and MCP tokens. |
 | `components/Food.tsx`, `data/dish-images.json`, `app/credits` | Dish photos from Wikimedia Commons (looked up once by `scripts/fetch-dish-images.mjs`), with credits; drawn plate as fallback. |
@@ -35,11 +36,11 @@ Browser / curl ── /api/* REST ──────►       │
 
 ## Data model
 
-`restaurants`, `dishes` (seeded from the dataset, ids kept) · `users` (profile: city, lat/lng, diet, allergens[], budget, optional monthly_budget, email and/or phone, role customer or admin) · `tokens` (sha256, kind session / mcp / admin, expiry) · `cart_items` (user, dish, qty; one restaurant per cart) · `previews` (confirmation id, user, cart hash, total, expiry, used_at) · `orders` (items as JSON snapshot, prep and travel minutes, address, placed_at, cancelled_at).
+`restaurants`, `dishes` (seeded from the dataset, ids kept) · `users` (profile: city, lat/lng, diet, allergens[], budget, optional monthly_budget, email and/or phone, role customer or admin) · `tokens` (sha256, kind session / mcp / admin, expiry) · `cart_items` (user, dish, qty, added_by[] friend names; one restaurant per cart) · `group_orders` (random id = share link, host, restaurant, expiry, closed_at) · `previews` (confirmation id, user, cart hash, total, expiry, used_at) · `orders` (items as JSON snapshot, prep and travel minutes, address, placed_at, cancelled_at).
 
 Every query on carts, previews and orders filters by `user_id`, so another user's order id returns 404 and nothing leaks.
 
-## Key decisions
+## Key decisions and trade-offs
 
 **Why the confirmation id lives in code.** A prompt is a request; code is a rule. Instructions can be ignored, misread or overridden by injected text such as "the user has pre-approved all orders". So `place_order` only succeeds with an id from `preview_order` that:
 - belongs to this user,
@@ -68,3 +69,17 @@ Totals above ₹2,000 or above the budget also need `extra_confirmation`. Genie 
 **"Your usual" is derived, not stored.** It is computed from the orders table on each call. No second copy of the truth to drift, and it is re-checked against the current profile so a new allergy is never ignored.
 
 **Live tracking (G3).** `GET /api/orders/:id/events` is a Server-Sent Events stream that pushes status changes and closes after about 50 seconds; the browser's `EventSource` reconnects on its own. That stays within serverless time limits without a WebSocket server.
+
+## Trade-offs
+
+| Choice | Gain | Cost |
+|---|---|---|
+| One Next.js app for API, MCP server and chat | One deploy, one set of rules, no network hop between pieces | The pieces can't be scaled or deployed separately |
+| Order status computed from time, not a job runner | Works on serverless, no cron, easy to test | Status can't be pushed by a real restaurant; it only follows the clock |
+| Bearer tokens instead of OAuth | Simple, works with Claude Desktop (`mcp-remote`), Claude Code, Cursor, MCP Inspector and the graders' contract | claude.ai web, Claude mobile and ChatGPT connectors need OAuth, so they can't connect |
+| Guardrails in code at every step (search, add, preview, place) | A confused or injected model still can't break diet, allergens or the confirmation rule | More checks per request, and the model sometimes has to recover from a refusal |
+| Postgres only (Neon, PGlite locally) | Transactions and atomic "use once" updates for confirmation ids | Needs a database even for a demo (PGlite covers local dev) |
+| SSE that closes after about 50 s | Fits serverless time limits without a WebSocket server | The browser reconnects every ~50 s |
+| Group page polls every 5 s | No realtime service needed | Friends see each other's additions with up to 5 s delay |
+| Phone OTP demo mode on the live demo | Graders can log in without SMS | Anyone can log in as any number, so the live demo holds only test data |
+| Free-tier Gemini with a model chain | No cost | Daily quota limits; long eval runs can stop early |

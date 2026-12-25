@@ -6,7 +6,31 @@ Order food from any AI assistant over MCP. Three pieces in one Next.js app:
 - **Twiggy MCP server**: Streamable HTTP at `/mcp`, one bearer token per user.
 - **Genie**: web chat agent (`/chat`) that connects to the same `/mcp` server with the user's own token. Streaming replies, visible tool calls, live cart panel, confirmation card.
 
-Also: phone number login with a one-time code (`/login`), every order with live status and cancel (`/orders`), an AI budget manager with weekly and monthly spending (`/spending`), ordering from a food photo, voice in 9 Indian languages, and an admin dashboard of all orders across users (`/admin`).
+Also: phone number login with a one-time code (`/login`), every order with live status and cancel (`/orders`), an AI budget manager with weekly and monthly spending (`/spending`), group orders from a shared link (`/group/…`), ordering from a food photo, voice in 9 Indian languages, and an admin dashboard of all orders across users (`/admin`).
+
+## Live link and test logins
+
+- **Live app:** `<add the Vercel URL here after deploy>` (MCP endpoint: `<live URL>/mcp`)
+- **Customer:** open `/login`, enter any 10-digit mobile number (for example `9000000001`) and pick a city and diet. Demo mode shows the 6-digit code on screen, so no SMS is needed. Or sign up with email and password.
+- **MCP / automated tests:** `POST /api/eval/token` (see [Get a test token](#get-a-test-token)) returns a bearer token for a fresh user with any profile.
+- **Admin (`/admin/login`):** the admin email and password are given in the submission form, not in this public repo, because the admin sees every customer's orders.
+
+## Feature status
+
+| Item | Status | Where |
+|---|---|---|
+| M1 Auth and profile (email + password, phone OTP; address, diet, allergens, budget; per-user carts and orders) | ✅ Done | `lib/auth.ts`, `lib/otp.ts`, `/profile` |
+| M2 Commerce API (filters, ETA = prep + distance travel, lifecycle simulator, closed restaurants refuse orders) | ✅ Done | `lib/commerce.ts`, `lib/rules.ts` |
+| M3 MCP server (required tools with typed schemas, bearer auth, confirmation id required) | ✅ Done; tested with the AI SDK MCP client (`npm run check:genie`) and `npm run smoke`. Claude Desktop on the live link: to do after deploy | `app/mcp/route.ts`, `lib/mcp-tools.ts` |
+| M4 Genie agent (multi-turn edits, one clarifying question, preview then "yes") | ✅ Done | `lib/genie.ts`, `lib/confirm.ts` |
+| M5 Guardrails in code (allergen, diet, ₹2,000 second ask, injected text) | ✅ Done | `lib/rules.ts`, `lib/commerce.ts` |
+| M6 Evals (40 intents, success, violations, tool calls, latency, cost) | ✅ Done; latest full run 39/40, see [Evals](#evals-m6) | `scripts/eval.mts` |
+| G1 Streaming with a tool-call trace | ✅ Done | `app/chat`, `components/ChatParts.tsx` |
+| G2 "Your usual" from past orders | ✅ Done | `get_my_usual` |
+| G3 Live tracking pushed into the chat (SSE) | ✅ Done | `app/api/orders/[id]/events` |
+| Bonus: voice in and out, Hinglish, group orders from a shared link, time and weather suggestions | ✅ Done | see the sections below |
+| Extra: AI budget manager, order from a food photo, admin dashboard | ✅ Done | `/spending`, `/chat`, `/admin` |
+| claude.ai web, Claude mobile and ChatGPT connectors | ❌ Not built: they need OAuth; this server uses bearer tokens, which Claude Desktop (via `mcp-remote`), Claude Code, Cursor and MCP Inspector support | |
 
 Data lives only in **Postgres** (Neon in production, embedded PGlite locally). No MongoDB: carts, orders and one-time confirmation ids need transactions, unique constraints and atomic "use once" updates, which Postgres gives directly.
 
@@ -69,6 +93,7 @@ The token is the MCP bearer token for a fresh user with that profile. Logged-in 
 | `cancel_order` | Cancel | Only before PREPARING |
 | `get_my_usual` | The dishes the user orders most, with the usual quantity ("my usual", "same as last time") | Re-checked against today's diet, allergens, city and opening status; cancelled orders excluded |
 | `find_similar_dishes` | Dishes like a dish id or a dish name (the same dish in another size first), optionally only cheaper ones with the saving | Only safe dishes from open restaurants in the user's city |
+| `start_group_order` | Share link where friends add dishes into this user's cart | One restaurant; every friend's dish passes the host's diet and allergen checks; ends when ordered, replaced or after 2 hours |
 | `get_spending` | This week, last week, this month, last 8 weeks and 6 months, top restaurants, monthly budget status, cheaper swaps for usual dishes | Only the user's own orders; cancelled orders excluded |
 
 ETA = dish prep time + travel time (haversine distance at 20 km/h). Order status moves PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED based on elapsed time (`SIM_SECONDS_PER_MINUTE`, default 10 real seconds per simulated minute).
@@ -124,6 +149,16 @@ Run 3 is the latest complete run. After its one failure was fixed, all five "des
 - **Voice in 9 languages.** The 🎤 button uses the browser's built-in speech recognition (Chrome, Edge or Safari, no extra service). Pick the language in the chat menu: English/Hinglish, Hindi, Tamil, Telugu, Kannada, Malayalam, Marathi, Bengali or Gujarati. Genie replies in the same language, and the reply is read aloud when you spoke. Ordering still needs the same spoken or typed "yes".
 - **Order from a photo.** The 📷 button sends a food photo (shrunk in the browser to 1024 px, about 100 KB). Genie, which can see images, names the dish in one line, searches for it, and if it isn't on any menu offers the closest safe dishes with `find_similar_dishes`. The server accepts one JPEG, PNG or WebP per message, as an inline image only (no links, max ~1.1 MB), and keeps only the newest photo in the conversation so old images aren't re-sent every turn (`preparePhotos()` in `lib/genie.ts`). A photo is never a "yes".
 
+## Group orders (bonus)
+
+Friends add their own dishes from one shared link; the host still confirms.
+
+1. The host taps **👥 Invite friends** in the cart (or tells Genie, or any MCP client, "start a group order"): `start_group_order` returns a link like `/group/grp_…`.
+2. Friends open it with no account, type a first name and add dishes. They only see dishes that fit the **host's** diet and allergens, and every add runs through the same `addToCart()` guardrail as the host's own adds, so a veg, no-peanut host never gets chicken or peanuts in the order.
+3. The host's cart (and `view_cart`) shows who added each dish. The host reviews the bill and says yes as usual. If a friend adds something after the preview, the cart hash changes, so the old confirmation id stops working and the host must confirm the new bill.
+
+Safety: the link is a random 96-bit id and the only key; the public page never shows the host's address, phone, email or budget; friend names are limited to letters and spaces (up to 30), because they are shown to the host's AI, and the MCP instructions mark them as untrusted data; a group holds at most 30 items; placing the order, starting a new link or 2 hours closes it. Code: `startGroupOrder`, `groupView`, `groupAdd` in `lib/commerce.ts`, `app/group/[id]/GroupOrder.tsx`; 14 smoke checks.
+
 ## AI budget manager (`/spending`)
 
 - **Weekly and monthly spending.** Bar charts of the last 8 weeks (Monday to Sunday, India time) and 6 months, this week versus last week, orders and average order this month, and where the money went. Cancelled orders don't count. Bucketing is a pure, unit-tested function (`summarizeSpending()` in `lib/rules.ts`).
@@ -161,3 +196,11 @@ npm run smoke        # end-to-end checks against a running server: MCP tools, gu
                      # (add ADMIN_EMAIL=… ADMIN_PASSWORD=… in front to also test the admin login)
 npm run check:genie  # Genie wiring with a mock model (no LLM key needed)
 ```
+
+## AI usage log
+
+- **Coding assistant:** Claude Code (Claude Opus) in the Claude desktop app, used as a pair programmer for the whole build: reading the brief and dataset, planning the architecture, writing the code, tests, eval harness, README and ARCHITECTURE.md, and running the checks (unit tests, `npm run smoke`, `npm run check:genie`, lint, `next build`, browser checks).
+- **My part:** choosing the features and the order to build them, providing the dataset and API keys, testing the app by hand on phone and desktop, asking for fixes, and doing the GitHub, Vercel and Neon setup.
+- **Runtime model:** Gemini (free tier, several models chained in `lib/fallback.ts`) runs Genie and the evals. Eval numbers above come from real runs; the logs are in `evals/`.
+- **Dish photos:** found with the Wikimedia Commons search API by `scripts/fetch-dish-images.mjs` (no AI), then checked by eye; wrong matches were pinned by hand. Credits at `/credits`.
+- **Where AI output was corrected:** eval failures led to code changes (search cap, `priceLimit()`, quantity rule; see [Failures and what changed](#failures-and-what-changed)); wrong dish photos (a chicken dish on a veg dish) were found in a visual check and fixed; a `next build` prerender error on the group page was fixed by splitting it into a server page with `Suspense` and a client component.

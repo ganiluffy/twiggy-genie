@@ -15,7 +15,7 @@ import { mealOfDay } from "@/lib/moment";
 const MapSheet = dynamic(() => import("@/components/MapSheet"), { ssr: false });
 
 type Cart = {
-  restaurant: { name: string; is_open: boolean } | null; items: { dish_id: string; name: string; qty: number; line_total: number }[];
+  restaurant: { id: string; name: string; is_open: boolean } | null; items: { dish_id: string; name: string; qty: number; line_total: number; added_by?: string[] }[];
   total: number; budget: number; eta_minutes: number | null; warnings: string[];
 };
 type SpeechRec = {
@@ -86,7 +86,7 @@ function CartView({ cart, busy, onReview }: { cart: Cart | null; busy: boolean; 
       {cart.items.map((i) => (
         <div key={i.dish_id} className="flex items-center gap-3">
           <DishArt name={i.name} size="sm" />
-          <span className="flex-1">{i.qty} × {i.name}</span>
+          <span className="flex-1">{i.qty} × {i.name}{i.added_by?.length ? <span className="block text-xs text-dust">added by {i.added_by.join(", ")}</span> : null}</span>
           <span className="font-mono">₹{i.line_total}</span>
         </div>
       ))}
@@ -99,6 +99,29 @@ function CartView({ cart, busy, onReview }: { cart: Cart | null; busy: boolean; 
       </div>
       {cart.warnings.map((w) => <p key={w} className="rounded-xl bg-chilli/10 p-2 text-xs text-chilli">{w}</p>)}
       <button disabled={busy} onClick={onReview} className="rounded-full bg-haldi py-2.5 font-semibold text-tawa hover:brightness-110 disabled:opacity-40">Review bill</button>
+      <GroupInvite />
+    </div>
+  );
+}
+
+// Group order: a share link where friends add their own dishes to this cart (same restaurant, your diet rules).
+function GroupInvite() {
+  const [link, setLink] = useState("");
+  const [note, setNote] = useState("");
+  async function invite() {
+    try {
+      const g = await apiFetch<{ share_url: string }>("/api/group", { body: {} });
+      setLink(g.share_url);
+      await navigator.clipboard?.writeText(g.share_url).then(() => setNote("Link copied. Send it to your friends."), () => setNote("Copy the link and send it to your friends."));
+    } catch (e) {
+      setNote((e as Error).message);
+    }
+  }
+  return (
+    <div className="grid gap-2">
+      <button onClick={invite} className="rounded-full border border-steam py-2 hover:border-haldi hover:text-haldi">👥 Invite friends to add dishes</button>
+      {link && <input readOnly value={link} onFocus={(e) => e.currentTarget.select()} aria-label="Group order link" className="rounded-lg border border-steam bg-tawa px-2 py-1 font-mono text-xs" />}
+      {note && <p className="text-xs text-dust">{note}</p>}
     </div>
   );
 }

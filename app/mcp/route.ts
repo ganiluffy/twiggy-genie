@@ -11,9 +11,10 @@ const handler = createMcpHandler(registerTools, {
 // Every request must carry a valid token; the user id travels to the tools in authInfo.extra.
 const authed = withMcpAuth(
   handler,
-  async (_req, token) => {
+  async (req, token) => {
     const user = token ? await userFromToken(token) : null;
-    return user ? { token: token!, clientId: user.id, scopes: [], extra: { userId: user.id } } : undefined;
+    const origin = new URL(req.url).origin; // so start_group_order can return a full share link
+    return user ? { token: token!, clientId: user.id, scopes: [], extra: { userId: user.id, origin } } : undefined;
   },
   { required: true },
 );

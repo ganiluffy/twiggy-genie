@@ -1,8 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
 import { q } from "./db";
 import { AppError } from "./api";
-import type { User } from "./auth";
-import type { AddToCart, SearchFilters, SimilarFilters } from "./schemas";
+import { getUserById, type User } from "./auth";
+import { AddToCartInput, type AddToCart, type SearchFilters, type SimilarFilters } from "./schemas";
 import {
   canCancel, cleanDescription, dishSimilarity, dishViolations, distanceKm, extraConfirmationReasons, istMonthStart,
   normalizeAllergens, ORDER_STAGES, orderStatus, stageStartMinutes, strictestDiet, summarizeSpending, travelMinutes, type Diet,
@@ -101,8 +101,8 @@ export async function getMenu(user: User, restaurantId: string) {
 // ---------- Cart ----------
 
 async function cartRows(userId: string) {
-  return q<DishRow & { qty: number; r: RestaurantRow }>(
-    `SELECT d.*, c.qty, to_jsonb(r) AS r FROM cart_items c
+  return q<DishRow & { qty: number; added_by: string[]; r: RestaurantRow }>(
+    `SELECT d.*, c.qty, c.added_by, to_jsonb(r) AS r FROM cart_items c
      JOIN dishes d ON d.id = c.dish_id JOIN restaurants r ON r.id = d.restaurant_id
      WHERE c.user_id = $1 ORDER BY c.added_at, d.id`,
     [userId],
@@ -116,6 +116,7 @@ export async function viewCart(user: User) {
   const items = rows.map((d) => ({
     dish_id: d.id, name: d.name, qty: d.qty, price: d.price, line_total: d.qty * d.price,
     veg_type: d.veg_type, jain_friendly: d.jain_friendly, spice_level: d.spice_level, allergens: d.allergens,
+    added_by: d.added_by, // friends who added this dish through a group order link
   }));
   const total = items.reduce((s, i) => s + i.line_total, 0);
   const { diet, avoid } = constraintsFor(user);
@@ -278,7 +279,91 @@ export async function placeOrder(user: User, confirmationId: string, extraConfir
     ],
   );
   await q("DELETE FROM cart_items WHERE user_id = $1", [user.id]);
+  await q("UPDATE group_orders SET closed_at = now() WHERE host_id = $1 AND closed_at IS NULL", [user.id]);
   return trackOrder(user, orderId);
+}
+
+// ---------- Group orders (bonus) ----------
+// The host shares a link; friends add dishes from one restaurant straight into the host's cart.
+// Every add goes through addToCart as the host, so the host's diet and allergens apply to the whole order,
+// and the host still previews and says yes. A friend's add after the preview changes the cart hash,
+// so the old confirmation_id stops working and the host must re-confirm.
+
+const GROUP_TTL_HOURS = 2;
+const GROUP_MAX_ITEMS = 30;
+
+export async function startGroupOrder(user: User, restaurantId: string | undefined, origin: string) {
+  const cart = await viewCart(user);
+  const rid = (restaurantId ?? cart.restaurant?.id ?? "").trim().toUpperCase();
+  if (!rid) throw new AppError("Pick a restaurant first: pass restaurant_id, or add a dish to the cart.", 422);
+  if (cart.restaurant && cart.restaurant.id !== rid) {
+    throw new AppError(`The cart has dishes from ${cart.restaurant.name}. Start the group order there, or empty the cart first.`, 409);
+  }
+  const [r] = await q<RestaurantRow>("SELECT * FROM restaurants WHERE id = $1", [rid]);
+  if (!r) throw new AppError(`No restaurant with id ${rid}`, 404);
+  if (r.city !== user.city) throw new AppError(`${r.name} is in ${r.city}; we can only deliver from restaurants in ${user.city}.`, 422);
+  if (!r.is_open) throw new AppError(`${r.name} is closed right now and can't take orders.`, 409);
+
+  await q("UPDATE group_orders SET closed_at = now() WHERE host_id = $1 AND closed_at IS NULL", [user.id]); // one open link per host
+  const id = `grp_${randomBytes(12).toString("base64url")}`; // unguessable: the link is the only key
+  const [g] = await q<{ expires_at: Date }>(
+    "INSERT INTO group_orders (id, host_id, restaurant_id, expires_at) VALUES ($1, $2, $3, now() + make_interval(hours => $4)) RETURNING expires_at",
+    [id, user.id, r.id, GROUP_TTL_HOURS],
+  );
+  const { diet, avoid } = constraintsFor(user);
+  return {
+    group_id: id,
+    share_url: `${origin}/group/${id}`,
+    restaurant: { id: r.id, name: r.name },
+    expires_at: new Date(g.expires_at).toISOString(),
+    rules: { diet, avoid_allergens: avoid },
+    next_step: "Give the user the share_url. Friends add dishes into this cart; the host's diet and allergens apply to everything. When they are done, call view_cart, then preview_order and wait for the host's yes as usual.",
+  };
+}
+
+async function openGroup(groupId: string) {
+  const [g] = await q<{ host_id: string; restaurant_id: string; expires_at: Date; ended: boolean }>(
+    "SELECT host_id, restaurant_id, expires_at, (closed_at IS NOT NULL OR expires_at < now()) AS ended FROM group_orders WHERE id = $1",
+    [groupId],
+  );
+  if (!g) throw new AppError("This group order link doesn't exist.", 404);
+  if (g.ended) throw new AppError("This group order has ended: it was ordered, replaced by a new link, or is more than 2 hours old.", 410);
+  return { g, host: await getUserById(g.host_id) };
+}
+
+// Public view for anyone with the link: no address, email, phone or budget of the host.
+export async function groupView(groupId: string) {
+  const { g, host } = await openGroup(groupId);
+  const [menu, cart] = await Promise.all([getMenu(host, g.restaurant_id), viewCart(host)]);
+  const same = cart.restaurant?.id === g.restaurant_id;
+  const { diet, avoid } = constraintsFor(host);
+  return {
+    host: host.name.split(" ")[0] || "Your friend",
+    restaurant: { id: menu.restaurant.id, name: menu.restaurant.name, cuisine: menu.restaurant.cuisine, rating: menu.restaurant.rating, is_open: menu.restaurant.is_open },
+    rules: { diet, avoid_allergens: avoid },
+    expires_at: new Date(g.expires_at).toISOString(),
+    // Only dishes that fit the host's diet and allergens are offered.
+    dishes: menu.dishes.filter((d) => d.allowed).map(({ id, name, veg_type, spice_level, price, rating }) => ({ id, name, veg_type, spice_level, price, rating })),
+    items: same ? cart.items.map(({ dish_id, name, qty, line_total, added_by }) => ({ dish_id, name, qty, line_total, added_by })) : [],
+    total: same ? cart.total : 0,
+  };
+}
+
+export async function groupAdd(groupId: string, name: string, dishId: string, quantity: number) {
+  const { g, host } = await openGroup(groupId);
+  const id = dishId.trim().toUpperCase();
+  const [d] = await q<{ restaurant_id: string }>("SELECT restaurant_id FROM dishes WHERE id = $1", [id]);
+  if (!d || d.restaurant_id !== g.restaurant_id) throw new AppError("That dish isn't on this group order's menu.", 422);
+  const cart = await viewCart(host);
+  if (cart.restaurant && cart.restaurant.id !== g.restaurant_id) throw new AppError("The host switched to another restaurant, so this group order has ended.", 409);
+  if (cart.items.reduce((s, i) => s + i.qty, 0) + quantity > GROUP_MAX_ITEMS) throw new AppError(`This group order is full (${GROUP_MAX_ITEMS} items).`, 422);
+
+  await addToCart(host, AddToCartInput.parse({ dish_id: id, quantity })); // same diet, allergen, city and open checks as the host's own adds
+  await q(
+    "UPDATE cart_items SET added_by = array_append(added_by, $3) WHERE user_id = $1 AND dish_id = $2 AND NOT ($3 = ANY(added_by))",
+    [host.id, id, name],
+  );
+  return groupView(groupId);
 }
 
 // ---------- Orders ----------

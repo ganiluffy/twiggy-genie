@@ -37,7 +37,7 @@ export function toolResult(p: ToolPart): { data?: Record<string, unknown>; error
 const LABELS: Record<string, string> = {
   search_restaurants: "Searching restaurants", get_menu: "Reading the menu", add_to_cart: "Adding to cart", update_cart_item: "Updating cart",
   view_cart: "Checking cart", preview_order: "Preparing your bill", place_order: "Placing order", track_order: "Tracking order",
-  cancel_order: "Cancelling order", get_my_usual: "Remembering your usual",
+  cancel_order: "Cancelling order", get_my_usual: "Remembering your usual", start_group_order: "Starting a group order",
 };
 
 function summary(name: string, data: Record<string, unknown>): string {

@@ -51,6 +51,13 @@ CREATE TABLE IF NOT EXISTS cart_items (
   qty int NOT NULL CHECK (qty BETWEEN 1 AND 50), added_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (user_id, dish_id)
 );
+-- Group orders: friends' names on the dishes they added to the host's cart.
+ALTER TABLE cart_items ADD COLUMN IF NOT EXISTS added_by text[] NOT NULL DEFAULT '{}';
+CREATE TABLE IF NOT EXISTS group_orders (
+  id text PRIMARY KEY, host_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  restaurant_id text NOT NULL REFERENCES restaurants(id), created_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz NOT NULL, closed_at timestamptz
+);
 CREATE TABLE IF NOT EXISTS previews (
   id text PRIMARY KEY, user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   cart_hash text NOT NULL, total int NOT NULL, needs_extra_confirmation boolean NOT NULL,
