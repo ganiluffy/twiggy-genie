@@ -28,7 +28,7 @@ export function SiteHeader() {
 
   useEffect(() => {
     fetch("/api/profile").then((r) => (r.ok ? r.json() : null))
-      .then((p: { name?: string } | null) => setName(p ? (p.name?.split(" ")[0] || "You") : null))
+      .then((p: { user?: { name?: string } } | null) => setName(p ? (p.user?.name?.split(" ")[0] || "You") : null))
       .catch(() => setName(null));
   }, [path]);
 
