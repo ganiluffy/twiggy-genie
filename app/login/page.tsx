@@ -46,7 +46,9 @@ export default function LoginPage() {
       } else {
         await apiFetch(`/api/auth/${mode}`, { body: mode === "login" ? { email, password } : { email, password, ...profile } });
       }
-      router.push("/chat");
+      // Back to where login was asked for (e.g. the OAuth "Allow" page); only paths on this site, never another origin.
+      const next = new URLSearchParams(location.search).get("next");
+      router.push(next?.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : "/chat");
     });
   }
 

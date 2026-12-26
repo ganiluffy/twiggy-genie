@@ -3,7 +3,7 @@
 Order food from any AI assistant over MCP. Three pieces in one Next.js app:
 
 - **Twiggy Commerce API**: restaurants, menus, carts, orders and an order-status simulator, seeded from the provided dataset (`data/`).
-- **Twiggy MCP server**: Streamable HTTP at `/mcp`, one bearer token per user.
+- **Twiggy MCP server**: Streamable HTTP at `/mcp`, one bearer token per user: pasted into Claude Desktop, Cursor and others, or issued through OAuth sign-in for claude.ai, the Claude app and ChatGPT.
 - **Genie**: web chat agent (`/chat`) that connects to the same `/mcp` server with the user's own token. Streaming replies, visible tool calls, live cart panel, confirmation card.
 
 Also: phone number login with a one-time code (`/login`), every order with live status and cancel (`/orders`), an AI budget manager with weekly and monthly spending (`/spending`), group orders from a shared link (`/group/…`), ordering from a food photo, voice in 9 Indian languages, light and dark themes (follows the device, switch in the menu), and an admin dashboard of all orders across users (`/admin`).
@@ -30,7 +30,8 @@ Also: phone number login with a one-time code (`/login`), every order with live 
 | G3 Live tracking pushed into the chat (SSE) | ✅ Done | `app/api/orders/[id]/events` |
 | Bonus: voice in and out, Hinglish, group orders from a shared link, time and weather suggestions | ✅ Done | see the sections below |
 | Extra: AI budget manager, order from a food photo, admin dashboard | ✅ Done | `/spending`, `/chat`, `/admin` |
-| claude.ai web, Claude mobile and ChatGPT connectors | ❌ Not built: they need OAuth; this server uses bearer tokens, which Claude Desktop (via `mcp-remote`), Claude Code, Cursor and MCP Inspector support | |
+| claude.ai web, Claude mobile and ChatGPT connectors (OAuth) | ✅ Done: Twiggy is its own OAuth 2.1 server (discovery, client registration or client metadata documents, PKCE S256, consent page). The whole flow is checked end to end by `npm run smoke` (14 checks). The token it issues is an ordinary MCP bearer token, so the brief's bearer contract and `/api/eval/token` are unchanged | `lib/oauth.ts`, `app/oauth/authorize`, `app/api/oauth/*`, `app/.well-known/*` |
+| UI: food photo tiles, cart − 1 + buttons, floating cart bar and bottom tabs on phones, minutes-left tracker, light and dark themes | ✅ Done | `components/FoodChips.tsx`, `app/chat`, `components/SiteHeader.tsx` |
 
 Data lives only in **Postgres** (Neon in production, embedded PGlite locally). No MongoDB: carts, orders and one-time confirmation ids need transactions, unique constraints and atomic "use once" updates, which Postgres gives directly.
 
@@ -106,7 +107,13 @@ claude mcp add --transport http twiggy https://twiggy-genie-iota-kohl.vercel.app
 
 Then ask: *"Using Twiggy, order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I'm vegetarian."* The assistant can search, fill the cart and show the bill, but `place_order` only succeeds with the confirmation id from `preview_order`, so it can't order before you confirm.
 
-**Not supported:** the claude.ai website, the Claude mobile app and ChatGPT connectors need OAuth sign-in; this server uses per-user bearer tokens (the brief's contract), which the clients above support.
+- **claude.ai, the Claude phone app and ChatGPT** (no token to paste; they sign in with OAuth):
+  1. claude.ai: **Settings → Connectors → Add custom connector**. ChatGPT: add a custom connector or app in its settings (developer mode), with OAuth authentication.
+  2. Name `Twiggy`, URL `https://twiggy-genie-iota-kohl.vercel.app/mcp`, then **Connect**.
+  3. A Twiggy page opens: log in if asked, check what the assistant may do, click **Allow**.
+  4. You're sent back connected. A connector added on claude.ai also works in the Claude phone app. To disconnect: **Profile → Revoke all my tokens**.
+
+  How it works: `/mcp` answers 401 with a pointer to `/.well-known/oauth-protected-resource/mcp`, which names Twiggy as the authorization server (`/.well-known/oauth-authorization-server`). The client registers (`/api/oauth/register`) or identifies itself with a client metadata URL, sends the user to `/oauth/authorize`, and swaps the single-use code plus its PKCE verifier for a token at `/api/oauth/token`. Codes are stored hashed, last 5 minutes, work once, and are bound to the client, the redirect URI and the PKCE challenge.
 
 ## MCP tools
 
@@ -222,7 +229,7 @@ Safety: the link is a random 96-bit id and the only key; the public page never s
 
 ```bash
 npm test             # guardrails, yes-gate (incl. Hinglish), model fallback, meal and weather (lib/*.test.ts)
-npm run smoke        # end-to-end checks against a running server: MCP tools, guardrails, orders, admin, budget, photos, phone login
+npm run smoke        # end-to-end checks against a running server: MCP tools, guardrails, orders, admin, budget, photos, phone login, OAuth
                      # (add ADMIN_EMAIL=… ADMIN_PASSWORD=… in front to also test the admin login)
 npm run check:genie  # Genie wiring with a mock model (no LLM key needed)
 ```

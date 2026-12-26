@@ -1,6 +1,7 @@
 // End-to-end smoke test against a running server: eval token -> MCP tools -> guardrails -> order lifecycle.
 // Usage: node scripts/smoke.mjs [baseUrl]   (default http://localhost:3000)
 import assert from "node:assert/strict";
+import { createHash, randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 
 const BASE = process.argv[2] ?? "http://localhost:3000";
@@ -220,6 +221,50 @@ if (sendRes.status === 503) {
   check("code is single-use", (await verify({ code: sent.demo_code })).status === 400);
   const me = await (await rest("/api/profile", { headers: { authorization: `Bearer ${okBody.token}` } })).json();
   check("phone user's profile loads as a customer", me.user.phone === `+91${phone}` && !("is_admin" in me));
+}
+
+console.log("OAuth (claude.ai / ChatGPT connectors)");
+{
+  const unauth = await fetch(`${BASE}/mcp`, { method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) });
+  check("401 points to the protected resource metadata", /resource_metadata="[^"]*\/\.well-known\/oauth-protected-resource\/mcp"/.test(unauth.headers.get("www-authenticate") ?? ""));
+  const prm = await (await fetch(`${BASE}/.well-known/oauth-protected-resource/mcp`)).json();
+  check("resource metadata names /mcp and Twiggy as the auth server", prm.resource.endsWith("/mcp") && prm.authorization_servers.length === 1);
+  const asm = await (await fetch(`${prm.authorization_servers[0]}/.well-known/oauth-authorization-server`)).json();
+  check("auth server metadata: code flow with PKCE S256 and registration", asm.code_challenge_methods_supported.includes("S256") && !!asm.registration_endpoint && !!asm.token_endpoint);
+
+  const redirect_uri = "https://claude.ai/api/mcp/auth_callback";
+  const register = (uris) => fetch(asm.registration_endpoint, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ client_name: "Smoke Client", redirect_uris: uris }) });
+  const reg = await register([redirect_uri]);
+  const client = await reg.json();
+  check("client registered", reg.status === 200 && client.client_id.startsWith("cl_"));
+  check("plain-http redirect to another host refused", (await register(["http://evil.example/cb"])).status === 400);
+
+  // One authorization: a fresh PKCE pair, the user's Allow, and the code that comes back.
+  async function authorize() {
+    const verifier = randomBytes(32).toString("base64url");
+    const params = { client_id: client.client_id, redirect_uri, response_type: "code", code_challenge: createHash("sha256").update(verifier).digest("base64url"), code_challenge_method: "S256", state: "xyz" };
+    const res = await rest("/api/oauth/authorize", { method: "POST", headers: auth, body: JSON.stringify({ ...params, approve: true }) });
+    return { params, verifier, back: new URL((await res.json()).redirect) };
+  }
+  const first = await authorize();
+  const info = await (await rest(`/api/oauth/authorize?${new URLSearchParams(first.params)}`)).json();
+  check("consent screen shows the client's name", info.client_name === "Smoke Client");
+  check("unregistered redirect_uri refused", (await rest(`/api/oauth/authorize?${new URLSearchParams({ ...first.params, redirect_uri: "https://evil.example/cb" })}`)).status === 400);
+  check("Allow needs a logged-in user", (await rest("/api/oauth/authorize", { method: "POST", body: JSON.stringify({ ...first.params, approve: true }) })).status === 401);
+  const denied = new URL((await (await rest("/api/oauth/authorize", { method: "POST", headers: auth, body: JSON.stringify({ ...first.params, approve: false }) })).json()).redirect);
+  check("Cancel sends access_denied with the state", denied.searchParams.get("error") === "access_denied" && denied.searchParams.get("state") === "xyz");
+  check("Allow sends a code to the registered redirect_uri", `${first.back.origin}${first.back.pathname}` === redirect_uri && !!first.back.searchParams.get("code") && first.back.searchParams.get("state") === "xyz");
+
+  const exchange = (code, verifier) => fetch(asm.token_endpoint, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "authorization_code", code, client_id: client.client_id, redirect_uri, code_verifier: verifier }) });
+  check("wrong PKCE verifier refused", (await exchange(first.back.searchParams.get("code"), randomBytes(32).toString("base64url"))).status === 400);
+  const second = await authorize();
+  const code = second.back.searchParams.get("code");
+  const tok = await exchange(code, second.verifier);
+  const { access_token } = await tok.json();
+  check("code + verifier -> access token", tok.status === 200 && access_token.startsWith("tg_"));
+  check("the OAuth token works on /mcp", (await mcp(access_token, "tools/list")).result.tools.length >= 12);
+  check("a code works only once", (await exchange(code, second.verifier)).status === 400);
 }
 
 console.log("\nAll smoke checks passed.");

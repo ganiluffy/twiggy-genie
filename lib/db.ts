@@ -70,6 +70,15 @@ CREATE TABLE IF NOT EXISTS orders (
   placed_at timestamptz NOT NULL DEFAULT now(), cancelled_at timestamptz
 );
 CREATE INDEX IF NOT EXISTS orders_user_idx ON orders (user_id, placed_at DESC);
+-- OAuth for claude.ai / ChatGPT connectors: registered clients and single-use authorization codes (stored hashed).
+-- The access tokens they get are ordinary 'mcp' rows in tokens.
+CREATE TABLE IF NOT EXISTS oauth_clients (
+  id text PRIMARY KEY, name text NOT NULL, redirect_uris jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS oauth_codes (
+  code_hash text PRIMARY KEY, client_id text NOT NULL, user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  redirect_uri text NOT NULL, code_challenge text NOT NULL, expires_at timestamptz NOT NULL
+);
 `;
 
 async function connect(): Promise<Db> {

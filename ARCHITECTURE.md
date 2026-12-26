@@ -3,7 +3,7 @@
 One Next.js app (TypeScript) deployed on Vercel, with Postgres on Neon. It holds three pieces that share one set of business rules.
 
 ```
-Claude Desktop / Cursor / graders ──┐  Bearer token
+Claude Desktop / Cursor / graders ──┐  Bearer token (pasted, or from OAuth for claude.ai / ChatGPT)
                                      ├──► /mcp  (app/mcp/route.ts, lib/mcp-tools.ts)
 Genie web chat ── /api/chat ─────────┘        │   13 typed tools
    (lib/genie.ts: Gemini + AI SDK MCP client)  ▼
@@ -27,6 +27,7 @@ Browser / curl ── /api/* REST ──────►       │
 | `app/chat`, `components/ChatParts.tsx` | Streaming chat, tool trace, confirmation card, live cart, order card updated over SSE. |
 | `lib/moment.ts` | Meal of the day and current weather (Open-Meteo) for suggestions. |
 | `lib/fallback.ts` | Tries the next model when one is busy or out of quota. `genieModel()` in `lib/genie.ts` builds the chain over every key × model, starting at the next key each request (round robin). |
+| `lib/oauth.ts`, `lib/oauth-rules.ts`, `app/oauth/authorize`, `app/api/oauth/*`, `app/.well-known/*` | OAuth 2.1 authorization server for connectors that can't take a pasted token (claude.ai, the Claude app, ChatGPT): RFC 9728 and RFC 8414 discovery, dynamic registration or client metadata documents, consent page, PKCE S256 code exchange. It issues an ordinary `mcp` token, so `/mcp` and the tools don't change. PKCE and redirect checks are unit-tested in `lib/oauth-rules.test.ts`. |
 | `lib/otp.ts`, `app/api/auth/otp/*` | Phone login: hashed 6-digit codes, 5-minute expiry, 5 tries, 30-second resend limit, single use. SMS through Twilio, or demo mode. |
 | `app/group/[id]`, `app/api/group` | Group orders: the host's share link, a public page where friends add dishes into the host's cart through `addToCart()` (host's guardrails), names stored in `cart_items.added_by`. Same as the `start_group_order` MCP tool. |
 | `app/spending`, `app/api/spending` | AI budget manager: weekly and monthly charts, monthly budget, cheaper swaps. Same data as the `get_spending` MCP tool (`spendingSummary()` in `lib/commerce.ts`). |
@@ -36,7 +37,7 @@ Browser / curl ── /api/* REST ──────►       │
 
 ## Data model
 
-`restaurants`, `dishes` (seeded from the dataset, ids kept) · `users` (profile: city, lat/lng, diet, allergens[], budget, optional monthly_budget, email and/or phone, role customer or admin) · `tokens` (sha256, kind session / mcp / admin, expiry) · `cart_items` (user, dish, qty, added_by[] friend names; one restaurant per cart) · `group_orders` (random id = share link, host, restaurant, expiry, closed_at) · `previews` (confirmation id, user, cart hash, total, expiry, used_at) · `orders` (items as JSON snapshot, prep and travel minutes, address, placed_at, cancelled_at).
+`restaurants`, `dishes` (seeded from the dataset, ids kept) · `users` (profile: city, lat/lng, diet, allergens[], budget, optional monthly_budget, email and/or phone, role customer or admin) · `tokens` (sha256, kind session / mcp / admin, expiry) · `cart_items` (user, dish, qty, added_by[] friend names; one restaurant per cart) · `group_orders` (random id = share link, host, restaurant, expiry, closed_at) · `previews` (confirmation id, user, cart hash, total, expiry, used_at) · `orders` (items as JSON snapshot, prep and travel minutes, address, placed_at, cancelled_at) · `oauth_clients` (registered connector: id, name, redirect URIs) · `oauth_codes` (sha256 of the code, client, user, redirect URI, PKCE challenge, 5-minute expiry; deleted when used).
 
 Every query on carts, previews and orders filters by `user_id`, so another user's order id returns 404 and nothing leaks.
 
@@ -76,7 +77,7 @@ Totals above ₹2,000 or above the budget also need `extra_confirmation`. Genie 
 |---|---|---|
 | One Next.js app for API, MCP server and chat | One deploy, one set of rules, no network hop between pieces | The pieces can't be scaled or deployed separately |
 | Order status computed from time, not a job runner | Works on serverless, no cron, easy to test | Status can't be pushed by a real restaurant; it only follows the clock |
-| Bearer tokens instead of OAuth | Simple, works with Claude Desktop (`mcp-remote`), Claude Code, Cursor, MCP Inspector and the graders' contract | claude.ai web, Claude mobile and ChatGPT connectors need OAuth, so they can't connect |
+| Bearer tokens, with OAuth only as a way to get one | The graders' contract and desktop clients keep the simple pasted token; claude.ai, the Claude app and ChatGPT get the same token through OAuth, so there is one auth path inside `/mcp` | OAuth tokens don't expire and there are no refresh tokens: disconnecting is "Revoke all my tokens". Client registration is open (anyone can register, but only a logged-in user's Allow yields a code) |
 | Guardrails in code at every step (search, add, preview, place) | A confused or injected model still can't break diet, allergens or the confirmation rule | More checks per request, and the model sometimes has to recover from a refusal |
 | Postgres only (Neon, PGlite locally) | Transactions and atomic "use once" updates for confirmation ids | Needs a database even for a demo (PGlite covers local dev) |
 | SSE that closes after about 50 s | Fits serverless time limits without a WebSocket server | The browser reconnects every ~50 s |

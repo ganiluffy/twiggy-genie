@@ -2,12 +2,23 @@
 import { useState } from "react";
 import { apiFetch } from "@/lib/client";
 
-type App = { id: string; label: string; file?: string; steps: string[]; snippet: (url: string, auth: string) => string };
+type App = { id: string; label: string; file?: string; oauth?: boolean; steps: string[]; snippet: (url: string, auth: string) => string };
 
 const json = (o: unknown) => JSON.stringify(o, null, 2);
 
 // Step-by-step setup per assistant. Every one sends the same thing: the /mcp URL plus "Authorization: Bearer <token>".
 const APPS: App[] = [
+  {
+    // No token to paste: these sign in through Twiggy's OAuth page (lib/oauth.ts) and get a token of their own.
+    id: "web", label: "claude.ai / ChatGPT", oauth: true,
+    steps: [
+      "claude.ai: Settings → Connectors → Add custom connector. ChatGPT: add a custom connector (developer mode) with OAuth.",
+      "Name it Twiggy and paste the URL below, then click Connect.",
+      "A Twiggy page opens: log in if asked, check what it may do, and click Allow.",
+      "You're back in your assistant, connected. A connector added on claude.ai also works in the Claude phone app.",
+    ],
+    snippet: (url) => url,
+  },
   {
     id: "claude", label: "Claude Desktop",
     steps: [
@@ -104,7 +115,7 @@ export function McpConnect() {
       </p>
 
       <ol className="grid gap-5">
-        <Step n={1} title="Create your token">
+        <Step n={1} title="Create your token (skip for claude.ai / ChatGPT)">
           <div className="flex flex-wrap items-center gap-3">
             <button onClick={create} className="rounded-full border border-haldi px-4 py-2 text-sm font-medium text-haldi hover:bg-haldi/10 active:scale-95">
               {token ? "Create another token" : "Create MCP token"}
@@ -135,7 +146,8 @@ export function McpConnect() {
             <pre className="overflow-x-auto rounded-2xl border border-steam bg-tawa p-3 pr-20 font-mono text-xs text-rice">{snippet}</pre>
             <button onClick={copy} className={`absolute right-2 rounded-full bg-steam px-3 py-1 text-xs hover:bg-haldi hover:text-ink ${app.file ? "top-7" : "top-2"}`}>Copy</button>
           </div>
-          {!token && <p className="text-xs text-haldi">Create a token in step 1 first: it fills in &lt;your token&gt; for you.</p>}
+          {!token && !app.oauth && <p className="text-xs text-haldi">Create a token in step 1 first: it fills in &lt;your token&gt; for you.</p>}
+          {app.oauth && <p className="text-xs text-dust">No token needed here: you approve the connection on Twiggy&apos;s own sign-in page.</p>}
         </Step>
 
         <Step n={4} title="Order something">
@@ -144,7 +156,6 @@ export function McpConnect() {
       </ol>
 
       {note && <p role="status" className="text-xs text-mint">{note}</p>}
-      <p className="text-xs text-dust">The claude.ai website, the Claude phone app and ChatGPT need an OAuth sign-in, which Twiggy doesn&apos;t offer yet; use one of the apps above.</p>
     </section>
   );
 }
