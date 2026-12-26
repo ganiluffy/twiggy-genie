@@ -12,6 +12,7 @@ import {
 import { DishArt } from "@/components/Food";
 import { FoodChips } from "@/components/FoodChips";
 import { PhotoDialog } from "@/components/PhotoDialog";
+import { pickVoice, speakable } from "@/lib/speech";
 import { apiFetch, type Profile } from "@/lib/client";
 import { mealOfDay } from "@/lib/moment";
 
@@ -40,6 +41,7 @@ const Icon = {
   send: <path d="M12 19V5M5 12l7-7 7 7" />,
   copy: <><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></>,
   speak: <path d="M11 5 6 9H3v6h3l5 4V5zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />,
+  stop: <rect x="6" y="6" width="12" height="12" rx="2" />,
   bag: <><path d="M5 8h14l-1 12H6L5 8z" /><path d="M9 8V6a3 3 0 0 1 6 0v2" /></>,
   camera: <><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></>,
   trash: <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />,
@@ -72,11 +74,22 @@ function RichText({ text }: { text: string }) {
   return <>{text.split(/\*\*(.+?)\*\*/g).map((t, i) => (i % 2 ? <strong key={i} className="font-semibold text-rice">{t}</strong> : <Fragment key={i}>{t}</Fragment>))}</>;
 }
 
-function speak(text: string, lang = "en-IN") {
-  const u = new SpeechSynthesisUtterance(text.replace(/[✓✅✏️🛡⚠️*#]/gu, "").trim());
-  u.lang = lang;
+const textOf = (m: { parts: { type: string; text?: string }[] }) => m.parts.map((p) => (p.type === "text" ? p.text : "")).join(" ").trim();
+
+let talking: SpeechSynthesisUtterance[] = []; // Chrome drops the "finished" event of an utterance nobody holds on to
+
+// Reads a reply aloud with the best voice this device has. Returns a message if it can't, or null.
+function speak(text: string, lang: string, onEnd: () => void): string | null {
+  if (!("speechSynthesis" in window)) return "This browser can't read replies aloud.";
+  const voices = speechSynthesis.getVoices(), voice = pickVoice(voices, lang);
+  if (voices.length && !voice) return `This browser has no ${VOICE_LANGS.find(([id]) => id === lang)?.[1] ?? lang} voice. Microsoft Edge has natural voices for all these languages.`;
   speechSynthesis.cancel();
-  speechSynthesis.speak(u);
+  const parts = speakable(text, lang).map((t) => new SpeechSynthesisUtterance(t));
+  if (!parts.length) return "There is nothing to read aloud in this reply.";
+  talking = parts;
+  for (const u of parts) { u.lang = voice?.lang ?? lang; u.voice = voice ?? null; speechSynthesis.speak(u); }
+  talking[talking.length - 1].onend = onEnd;
+  return null;
 }
 
 type CartViewProps = { cart: Cart | null; busy: boolean; stale: boolean; note: string; onQty: (dishId: string, qty: number) => void; onReview: () => void };
@@ -154,8 +167,9 @@ export default function ChatPage() {
   const [sheet, setSheet] = useState<"menu" | "cart" | null>(null);
   const [mapOf, setMapOf] = useState<Restaurant[] | null>(null);
   const [listening, setListening] = useState(false);
-  const [voiceReply, setVoiceReply] = useState(false); // read Genie's reply aloud when the user spoke
+  const byVoiceRef = useRef(false); // the last message was spoken, so read the reply aloud too
   const [voiceError, setVoiceError] = useState("");
+  const [speaking, setSpeaking] = useState(false);
   const [voiceLang, setVoiceLang] = useState("en-IN");
   const [photo, setPhoto] = useState<string | null>(null);
   const [addingPhoto, setAddingPhoto] = useState(false);
@@ -165,7 +179,7 @@ export default function ChatPage() {
   const [staleKey, setStaleKey] = useState(""); // the bill that was on screen when the user last changed the cart by hand
   const inputRef = useRef<HTMLInputElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
-  const { messages, sendMessage, setMessages, status, error } = useChat();
+  const { messages, sendMessage, setMessages, status, error } = useChat({ onFinish: ({ message }) => { if (byVoiceRef.current) readAloud(textOf(message)); } });
   const busy = status === "submitted" || status === "streaming";
 
   useEffect(() => {
@@ -224,7 +238,8 @@ export default function ChatPage() {
     }
     setInput("");
     setSheet(null);
-    setVoiceReply(byVoice);
+    hush();
+    byVoiceRef.current = byVoice;
   }
 
   // Voice input with the browser's own speech recognition (Chrome, Edge, Safari). en-IN understands Hinglish.
@@ -233,6 +248,7 @@ export default function ChatPage() {
     const Rec = w.SpeechRecognition ?? w.webkitSpeechRecognition;
     if (!Rec) return setVoiceError("Voice input needs Chrome, Edge or Safari. You can type instead.");
     setVoiceError("");
+    hush(); // or the microphone hears Genie
     const rec = new Rec();
     rec.lang = voiceLang;
     rec.interimResults = true;
@@ -247,15 +263,19 @@ export default function ChatPage() {
     setListening(true);
   }
 
-  const textOf = (m: (typeof messages)[number]) => m.parts.map((p) => (p.type === "text" ? p.text : "")).join(" ").trim();
-
-  // Speak the finished reply if the question was spoken.
+  function hush() {
+    window.speechSynthesis?.cancel();
+    setSpeaking(false);
+  }
+  function readAloud(text: string) {
+    const problem = speak(text, voiceLang, () => setSpeaking(false));
+    setSpeaking(!problem);
+    if (problem) setVoiceError(problem);
+  }
   useEffect(() => {
-    const last = messages.at(-1);
-    if (status !== "ready" || !voiceReply || last?.role !== "assistant") return;
-    const text = last.parts.map((p) => (p.type === "text" ? p.text : "")).join(" ").trim();
-    if (text) speak(text, voiceLang);
-  }, [status, voiceReply, messages, voiceLang]);
+    window.speechSynthesis?.getVoices(); // the first call only starts loading the list, so ask early
+    return () => window.speechSynthesis?.cancel(); // stop talking when the user leaves the chat
+  }, []);
 
   async function pickPhoto(source: File | HTMLVideoElement) {
     setVoiceError("");
@@ -376,7 +396,7 @@ export default function ChatPage() {
                   {mi === messages.length - 1 && !busy && textOf(m) && (
                     <div className="flex gap-1 text-dust">
                       <button onClick={() => navigator.clipboard.writeText(textOf(m))} aria-label="Copy reply" className="grid size-8 place-items-center rounded-full hover:bg-kadai hover:text-rice"><Svg d={Icon.copy} className="size-4" /></button>
-                      <button onClick={() => speak(textOf(m), voiceLang)} aria-label="Read reply aloud" className="grid size-8 place-items-center rounded-full hover:bg-kadai hover:text-rice"><Svg d={Icon.speak} className="size-4" /></button>
+                      <button onClick={() => (speaking ? hush() : readAloud(textOf(m)))} aria-label={speaking ? "Stop reading" : "Read reply aloud"} title={speaking ? "Stop reading" : "Read reply aloud"} className={`grid size-8 place-items-center rounded-full hover:bg-kadai hover:text-rice ${speaking ? "animate-pulse text-haldi" : ""}`}><Svg d={speaking ? Icon.stop : Icon.speak} className="size-4" /></button>
                     </div>
                   )}
                 </div>

@@ -34,7 +34,7 @@ export default function GroupOrder({ params }: { params: Promise<{ id: string }>
   useEffect(() => {
     setName(localStorage.getItem("groupName") ?? ""); // eslint-disable-line react-hooks/set-state-in-effect -- read once after mount
     load();
-    const t = setInterval(load, 5000); // see what the others add
+    const t = setInterval(() => { if (!document.hidden) load(); }, 5000); // see what the others add
     return () => clearInterval(t);
   }, [load]);
 

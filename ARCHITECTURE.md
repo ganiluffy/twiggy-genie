@@ -2,16 +2,76 @@
 
 One Next.js app (TypeScript) deployed on Vercel, with Postgres on Neon. It holds three pieces that share one set of business rules.
 
+## Diagram
+
+```mermaid
+flowchart TB
+  subgraph clients["Who connects"]
+    A["Claude, ChatGPT, Cursor, MCP Inspector, graders"]
+    W["Website: home, Explore, cart, orders, spending"]
+    G["Genie chat: text, voice, photo"]
+    F["Friends with a group order link"]
+    S["Staff: admin panel, kitchen screen"]
+  end
+  subgraph app["One Next.js app on Vercel"]
+    O["OAuth sign-in<br/>lib/oauth.ts"]
+    AU["Users, tokens, staff roles<br/>lib/auth.ts"]
+    M["/mcp: 14 typed tools<br/>lib/mcp-tools.ts"]
+    AG["Genie agent and yes-gate<br/>lib/genie.ts, lib/confirm.ts"]
+    R["REST API<br/>/api/*"]
+    AD["Admin API<br/>lib/admin.ts"]
+    C["Commerce: search, cart, bill, order, track<br/>lib/commerce.ts"]
+    RU["Rules in code: diet, allergens, 2,000 rupees, ETA, injection, lifecycle<br/>lib/rules.ts"]
+  end
+  DB[("Postgres on Neon<br/>PGlite locally")]
+  LLM["Gemini, chain of models and keys"]
+  WX["Open-Meteo weather"]
+  A -->|"bearer token"| M
+  A -.->|"get a token"| O
+  O --> AU
+  G --> AG
+  AG --> LLM
+  AG --> WX
+  AG -->|"same MCP tools, user's own token"| M
+  W --> R
+  F --> R
+  S --> AD
+  M --> AU
+  R --> AU
+  AD --> AU
+  M --> C
+  R --> C
+  AD --> C
+  C --> RU
+  C --> DB
+  AU --> DB
 ```
-Claude Desktop / Cursor / graders ──┐  Bearer token (pasted, or from OAuth for claude.ai / ChatGPT)
-                                     ├──► /mcp  (app/mcp/route.ts, lib/mcp-tools.ts)
-Genie web chat ── /api/chat ─────────┘        │   14 typed tools
-   (lib/genie.ts: Gemini + AI SDK MCP client)  ▼
-                                     lib/commerce.ts  ── search, menu, cart, preview, order, track, cancel
-Browser / curl ── /api/* REST ──────►       │
-                                     lib/rules.ts     ── guardrails as pure functions (diet, allergens, ₹2,000, ETA, injection, lifecycle)
-                                            │
-                                     lib/db.ts        ── Postgres (Neon) or embedded PGlite locally; auto-creates tables and seeds the dataset
+
+Every path to an order goes through `lib/commerce.ts` and `lib/rules.ts`, so the website, Genie and any outside assistant get the same rules.
+
+### How an order is placed
+
+```mermaid
+sequenceDiagram
+  actor U as User
+  participant A as Assistant (Genie, Claude, ...)
+  participant M as Twiggy MCP server
+  participant D as Postgres
+  U->>A: Something spicy under 300, no peanuts
+  A->>M: search_restaurants, add_to_cart
+  M->>D: only dishes that fit the diet and allergens
+  A->>M: preview_order
+  M->>D: save confirmation id, cart hash, address, payment, tip
+  M-->>A: bill, confirmation_id, ask_user
+  A-->>U: Bill. Cash, UPI or card? A tip?
+  U->>A: UPI and 20 tip
+  A->>M: preview_order (upi, tip 20)
+  M-->>A: new bill, new confirmation_id
+  U->>A: Yes
+  A->>M: place_order (confirmation_id)
+  M->>D: check the id is this user's, fresh, unused and matches the cart, then use it once
+  M-->>A: order and final bill
+  A-->>U: Order placed, live tracking
 ```
 
 ## Files
@@ -26,6 +86,7 @@ Browser / curl ── /api/* REST ──────►       │
 | `lib/confirm.ts` | Genie's yes-gate in front of `place_order`, and `priceLimit` (the limit the user stated, enforced at preview). Unit-tested in `lib/confirm.test.ts`. |
 | `app/chat`, `components/ChatParts.tsx` | Streaming chat, tool trace, confirmation card, live cart, order card updated over SSE. |
 | `app/page.tsx`, `app/explore`, `app/cart`, `components/Shop.tsx`, `app/api/dishes` | The shop front: home, Explore (search, filters, sort, favourites) and Cart. `GET /api/dishes` is read-only; logged in it applies the same diet/allergen filter as search. Adding goes through `POST /api/cart` (same rules as the tool), and Checkout opens Genie's bill, so the confirmation flow is never bypassed. Favourites and recently viewed are browser-only (localStorage). |
+| `lib/speech.ts`, `components/PhotoDialog.tsx` | Genie's voice (picks the device's most natural voice and reads a cleaned-up reply; unit-tested) and the photo button (live camera or gallery). |
 | `lib/moment.ts` | Meal of the day and current weather (Open-Meteo) for suggestions. |
 | `lib/fallback.ts` | Tries the next model when one is busy or out of quota. `genieModel()` in `lib/genie.ts` builds the chain over every key × model, starting at the next key each request (round robin). |
 | `lib/oauth.ts`, `lib/oauth-rules.ts`, `app/oauth/authorize`, `app/api/oauth/*`, `app/.well-known/*` | OAuth 2.1 authorization server for connectors that can't take a pasted token (claude.ai, the Claude app, ChatGPT): RFC 9728 and RFC 8414 discovery, dynamic registration or client metadata documents, consent page, PKCE S256 code exchange. It issues an ordinary `mcp` token, so `/mcp` and the tools don't change. PKCE and redirect checks are unit-tested in `lib/oauth-rules.test.ts`. |
@@ -37,6 +98,80 @@ Browser / curl ── /api/* REST ──────►       │
 | `scripts/eval.mts` | M6 eval harness. `scripts/smoke.mjs` runs end-to-end MCP checks. |
 
 ## Data model
+
+```mermaid
+erDiagram
+  restaurants ||--o{ dishes : "menu"
+  users ||--o{ tokens : "signs in with"
+  users ||--o{ cart_items : "has"
+  dishes ||--o{ cart_items : "in"
+  users ||--o{ previews : "is shown bills"
+  users ||--o{ orders : "places"
+  restaurants ||--o{ orders : "cooks"
+  users ||--o{ group_orders : "hosts"
+  restaurants |o--o{ users : "employs staff"
+  oauth_clients ||--o{ oauth_codes : "asks for"
+  users ||--o{ oauth_codes : "allows"
+  restaurants {
+    text id PK
+    text city
+    text cuisine
+    boolean is_open
+    boolean manual_orders
+    int delay_minutes
+  }
+  dishes {
+    text id PK
+    text restaurant_id FK
+    text veg_type
+    text_array allergens
+    int price
+    int prep_minutes
+    int stock
+  }
+  users {
+    uuid id PK
+    text role
+    text diet
+    text_array allergens
+    int budget
+    text staff_role
+  }
+  tokens {
+    text hash PK
+    uuid user_id FK
+    text kind
+    timestamptz expires_at
+  }
+  cart_items {
+    uuid user_id FK
+    text dish_id FK
+    int qty
+    text_array added_by
+  }
+  previews {
+    text id PK
+    uuid user_id FK
+    text cart_hash
+    int total
+    int tip
+    text payment_method
+    timestamptz used_at
+  }
+  orders {
+    text id PK
+    uuid user_id FK
+    text restaurant_id FK
+    jsonb items
+    int total
+    int tip
+    jsonb stage_at
+    timestamptz placed_at
+  }
+```
+
+Main columns only; the full tables are in `lib/db.ts`. Two tables stand alone: `otps` (phone login codes) and `audit_log` (what staff changed).
+
 
 `restaurants`, `dishes` (seeded from the dataset, ids kept) · `users` (profile: city, lat/lng, diet, allergens[], budget, optional monthly_budget, email and/or phone, role customer, staff or admin; for staff: staff_role, one restaurant or all, disabled_at) · `tokens` (sha256, kind session / mcp / admin / locate (one-time 15-minute location link), expiry) · `cart_items` (user, dish, qty, added_by[] friend names; one restaurant per cart) · `group_orders` (random id = share link, host, restaurant, expiry, closed_at) · `previews` (confirmation id, user, cart hash, total, delivery address and payment method and tip shown on the bill, expiry, used_at) · `orders` (items as JSON snapshot, prep and travel minutes, address and its lat/lng for the rider map, payment method, placed_at, cancelled_at and reason; `stage_at` = steps staff did, null = autopilot; courier, delivery issue, paid_at) · `audit_log` (who, action, target, detail, time) · `oauth_clients` (registered connector: id, name, redirect URIs) · `oauth_codes` (sha256 of the code, client, user, redirect URI, PKCE challenge, 5-minute expiry; deleted when used).
 
@@ -76,6 +211,29 @@ Totals above ₹2,000 or above the budget also need `extra_confirmation`. Genie 
 
 **Live tracking (G3).** `GET /api/orders/:id/events` is a Server-Sent Events stream that pushes status changes and closes after about 50 seconds; the browser's `EventSource` reconnects on its own. That stays within serverless time limits without a WebSocket server.
 
+## Extra features
+
+Beyond the mandatory M1 to M6. All of them use the same commerce code, rules and tables.
+
+| Feature | How it works | Where |
+|---|---|---|
+| Streaming chat with a tool trace (G1) | Each tool call is shown as a readable step | `app/chat`, `components/ChatParts.tsx` |
+| "Your usual" (G2) | Worked out from past orders, re-checked against today's diet, allergies and opening status | `myUsual()` in `lib/commerce.ts` |
+| Live order tracking (G3) | Server-Sent Events push each status; the map shows a simulated rider | `app/api/orders/[id]/events`, `components/TrackMap.tsx` |
+| Voice ordering (bonus) | Speech in and out in 9 languages with the browser's own speech, no extra service | `app/chat`, `lib/speech.ts` |
+| Hinglish (bonus) | Hindi food words and "haan, chalega" are understood in code, not only by the model | `lib/rules.ts`, `lib/confirm.ts` |
+| Group orders (bonus) | Friends add dishes from a link; the host's diet and allergies apply to everyone | `app/group/[id]` |
+| Time and weather ideas (bonus) | Meal of the day and live weather go into Genie's prompt | `lib/moment.ts` |
+| Payment question, tip and bill | The bill asks cash, UPI or card on delivery and a tip; the bill can be printed or saved | `billText()` in `lib/rules.ts` |
+| Order from a photo | Live camera or gallery; Genie names the dish and finds it or something close | `components/PhotoDialog.tsx`, `preparePhotos()` in `lib/genie.ts` |
+| AI budget manager | Weekly and monthly spending, a monthly budget, cheaper swaps | `app/spending`, `get_spending` |
+| Share my live location | A one-time link lets a phone send its GPS point to an assistant's order | `app/locate`, `share_my_location` |
+| Sign-in for claude.ai and ChatGPT | Twiggy is its own OAuth 2.1 server, so no token is pasted | `lib/oauth.ts` |
+| Phone login | One-time code by SMS, or on screen in demo mode | `lib/otp.ts` |
+| Shop website | Home, Explore, cart, favourites, 6 cities, real dish photos, light and dark themes | `app/page.tsx`, `app/explore`, `components/Shop.tsx` |
+| Admin panel | Live orders, deliveries, menu and stock, payments, reports, 5 roles, activity log | `app/admin`, `lib/admin.ts` |
+| Kitchen screen | Allergy warnings on tickets, and "Cook together" adds up the same dish | `app/admin/(panel)/kitchen` |
+
 ## Trade-offs
 
 | Choice | Gain | Cost |
@@ -88,4 +246,6 @@ Totals above ₹2,000 or above the budget also need `extra_confirmation`. Genie 
 | SSE that closes after about 50 s | Fits serverless time limits without a WebSocket server | The browser reconnects every ~50 s |
 | Group page polls every 5 s | No realtime service needed | Friends see each other's additions with up to 5 s delay |
 | Phone OTP demo mode on the live demo | Graders can log in without SMS | Anyone can log in as any number, so the live demo holds only test data |
+| The browser's own voices for speech | Free, no key, works in 9 languages | How natural it sounds depends on the device: Edge has the best voices, plain Windows the weakest |
+| Neon and Vercel free plans | No cost | The database sleeps after 5 idle minutes (the first request then takes a moment longer) and has monthly limits, so pages stop polling when their tab is hidden |
 | Free-tier Gemini with a model chain | No cost | Daily quota limits; long eval runs can stop early |

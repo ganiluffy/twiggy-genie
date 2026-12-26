@@ -336,9 +336,17 @@ export function OrderCard({ initial, children }: { initial: Order; children?: (o
   const done = order.status === "DELIVERED" || order.status === "CANCELLED";
   useEffect(() => {
     if (done) return;
-    const es = new EventSource(`/api/orders/${order.order_id}/events`);
-    es.addEventListener("order", (e) => setOrder(JSON.parse((e as MessageEvent).data)));
-    return () => es.close();
+    // Only while the tab is visible, so a forgotten tab doesn't keep the database awake. Reopening sends the current state.
+    let es: EventSource | undefined;
+    const sync = () => {
+      es?.close();
+      if (document.hidden) return;
+      es = new EventSource(`/api/orders/${order.order_id}/events`);
+      es.addEventListener("order", (e) => setOrder(JSON.parse((e as MessageEvent).data)));
+    };
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => { es?.close(); document.removeEventListener("visibilitychange", sync); };
   }, [order.order_id, done]);
 
   // Tick every 5 s so the big "N min" counts down between status pushes.
