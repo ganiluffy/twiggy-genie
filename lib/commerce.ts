@@ -6,6 +6,7 @@ import { AddToCartInput, PAYMENT_METHODS, type AddToCart, type SearchFilters, ty
 import {
   canCancel, cleanDescription, dishSimilarity, dishViolations, distanceKm, extraConfirmationReasons, istMonthStart,
   normalizeAllergens, ORDER_STAGES, orderStatus, stageStartMinutes, strictestDiet, summarizeSpending, travelMinutes, type Diet,
+  riderPosition,
 } from "./rules";
 
 const PREVIEW_TTL_SECONDS = 300; // a confirmation id is valid for 5 minutes
@@ -278,12 +279,12 @@ export async function placeOrder(user: User, confirmationId: string, extraConfir
   const rows = await cartRows(user.id);
   const orderId = `ORD-${randomBytes(5).toString("hex").toUpperCase()}`;
   await q(
-    `INSERT INTO orders (id, user_id, restaurant_id, items, total, prep_minutes, travel_minutes, address, payment_method)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+    `INSERT INTO orders (id, user_id, restaurant_id, items, total, prep_minutes, travel_minutes, address, payment_method, lat, lng)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
     [
       orderId, user.id, cart.restaurant.id,
       JSON.stringify(cart.items.map(({ dish_id, name, qty, price }) => ({ dish_id, name, qty, price }))),
-      cart.total, Math.max(...rows.map((d) => d.prep_minutes)), travelFor(user, rows[0].r).minutes, deliveryAddress(user), p.payment_method,
+      cart.total, Math.max(...rows.map((d) => d.prep_minutes)), travelFor(user, rows[0].r).minutes, deliveryAddress(user), p.payment_method, user.lat, user.lng,
     ],
   );
   await q("DELETE FROM cart_items WHERE user_id = $1", [user.id]);
@@ -379,6 +380,7 @@ export async function groupAdd(groupId: string, name: string, dishId: string, qu
 type OrderRow = {
   id: string; restaurant_id: string; restaurant_name: string; items: { dish_id: string; name: string; qty: number; price: number }[];
   total: number; prep_minutes: number; travel_minutes: number; address: string; payment_method: keyof typeof PAYMENT_METHODS; placed_at: Date; cancelled_at: Date | null;
+  lat: number | null; lng: number | null; restaurant_lat: number; restaurant_lng: number;
 };
 
 function orderOut(o: OrderRow) {
@@ -386,15 +388,26 @@ function orderOut(o: OrderRow) {
   const status = orderStatus(placed, o.prep_minutes, o.travel_minutes, !!o.cancelled_at, Date.now(), SIM_SECONDS_PER_MINUTE);
   const at = (simMinutes: number) => new Date(placed + simMinutes * SIM_SECONDS_PER_MINUTE * 1000).toISOString();
   const starts = stageStartMinutes(o.prep_minutes, o.travel_minutes);
+  // Live map data: restaurant -> customer, and the (simulated) rider between them while out for delivery.
+  const shop = { lat: o.restaurant_lat, lng: o.restaurant_lng };
+  const home = o.lat != null && o.lng != null ? { lat: o.lat, lng: o.lng } : null;
+  const leaves = placed + starts[3] * SIM_SECONDS_PER_MINUTE * 1000, arrives = placed + starts[4] * SIM_SECONDS_PER_MINUTE * 1000;
+  const pos = home && status === "OUT_FOR_DELIVERY" ? riderPosition(shop, home, leaves, arrives, Date.now()) : null;
   return {
     order_id: o.id, status, restaurant_id: o.restaurant_id, restaurant_name: o.restaurant_name, items: o.items, total: o.total,
     deliver_to: o.address, payment_method: o.payment_method, payment_label: PAYMENT_LABELS[o.payment_method], placed_at: new Date(placed).toISOString(), eta_minutes: o.prep_minutes + o.travel_minutes,
     estimated_delivery_at: at(starts[4]), can_cancel: canCancel(status),
     timeline: ORDER_STAGES.map((s, i) => ({ status: s, at: at(starts[i]) })),
+    route: home ? { restaurant: shop, deliver_to: home } : null,
+    rider: pos && home ? {
+      lat: pos.lat, lng: pos.lng,
+      km_away: Math.round(distanceKm(pos.lat, pos.lng, home.lat, home.lng) * 10) / 10,
+      minutes_away: Math.max(1, Math.ceil((arrives - Date.now()) / 1000 / SIM_SECONDS_PER_MINUTE)),
+    } : null,
   };
 }
 
-const ORDER_SELECT = "SELECT o.*, r.name AS restaurant_name FROM orders o JOIN restaurants r ON r.id = o.restaurant_id";
+const ORDER_SELECT = "SELECT o.*, r.name AS restaurant_name, r.lat AS restaurant_lat, r.lng AS restaurant_lng FROM orders o JOIN restaurants r ON r.id = o.restaurant_id";
 
 export async function trackOrder(user: User, orderId?: string) {
   const [o] = orderId

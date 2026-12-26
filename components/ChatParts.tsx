@@ -1,7 +1,11 @@
 "use client";
+import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { DishArt, Spice, VegMark } from "./Food";
 import { apiFetch } from "@/lib/client";
+import { distanceKm, riderPosition } from "@/lib/rules";
+
+const TrackMap = dynamic(() => import("./TrackMap"), { ssr: false }); // Leaflet needs the browser
 
 // A tool call as it appears in a chat message (MCP tools arrive as "dynamic-tool" parts).
 export type ToolPart = { type: string; toolName?: string; state?: string; input?: unknown; output?: unknown; errorText?: string };
@@ -12,7 +16,8 @@ type Preview = {
   payment_method?: "cash" | "upi" | "card"; payment_label?: string;
   warnings: string[]; needs_extra_confirmation: boolean; extra_confirmation_reasons: string[];
 };
-export type Order = { order_id: string; status: string; restaurant_name: string; items: Item[]; total: number; estimated_delivery_at: string; can_cancel: boolean; placed_at?: string; eta_minutes?: number; deliver_to?: string; payment_label?: string };
+export type Order = { order_id: string; status: string; restaurant_name: string; items: Item[]; total: number; estimated_delivery_at: string; can_cancel: boolean; placed_at?: string; eta_minutes?: number; deliver_to?: string; payment_label?: string;
+  timeline?: { status: string; at: string }[]; route?: { restaurant: { lat: number; lng: number }; deliver_to: { lat: number; lng: number } } | null };
 export type Dish = { id: string; name: string; veg_type: string; spice_level: number; price: number; rating: number; eta_minutes: number; allergens: string[] };
 export type Restaurant = {
   id: string; name: string; cuisine: string; rating: number; is_open: boolean; lat: number; lng: number; distance_km: number;
@@ -314,6 +319,15 @@ export function OrderCard({ initial, children }: { initial: Order; children?: (o
   // (stageStartMinutes in lib/rules.ts), which gives the real milliseconds per simulated minute.
   const msPerMin = order.placed_at && order.eta_minutes ? (deliverAt - new Date(order.placed_at).getTime()) / (order.eta_minutes + 3) : 60_000;
   const minsLeft = Math.max(1, Math.ceil((deliverAt - now) / msPerMin));
+  // The rider leaves when OUT_FOR_DELIVERY starts and arrives at DELIVERED (same timestamps as the status).
+  const leavesAt = new Date(order.timeline?.find((t) => t.status === "OUT_FOR_DELIVERY")?.at ?? deliverAt).getTime();
+  const r = order.route;
+  const riderKm = r && order.status === "OUT_FOR_DELIVERY"
+    ? (({ lat, lng }) => Math.max(0.1, Math.round(distanceKm(lat, lng, r.deliver_to.lat, r.deliver_to.lng) * 10) / 10))(riderPosition(r.restaurant, r.deliver_to, leavesAt, deliverAt, now))
+    : null;
+  const riderLine = order.status === "OUT_FOR_DELIVERY" ? `🛵 Your rider is ${riderKm ?? "on the way"}${riderKm ? " km away" : ""}, about ${minsLeft} min`
+    : order.status === "PREPARING" ? "🍳 Cooking now. Your rider picks it up as soon as it's ready."
+    : "🧾 The restaurant is confirming your order.";
   return (
     <section className="rise grid max-w-md gap-4 rounded-3xl border border-steam bg-kadai p-4">
       <header className="flex items-start justify-between gap-3">
@@ -346,6 +360,12 @@ export function OrderCard({ initial, children }: { initial: Order; children?: (o
             </li>
           ))}
         </ol>
+      )}
+      {!done && r && (
+        <div className="grid gap-2">
+          <TrackMap route={r} leavesAt={leavesAt} arrivesAt={deliverAt} />
+          <p className="text-sm" aria-live="polite">{riderLine}</p>
+        </div>
       )}
       {children?.(order)}
     </section>

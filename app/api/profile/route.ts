@@ -1,7 +1,7 @@
 import { requireUser, USER_COLS, type User } from "@/lib/auth";
 import { q } from "@/lib/db";
 import { api, AppError, body } from "@/lib/api";
-import { CITY_CENTRE, distanceKm, normalizeAllergens } from "@/lib/rules";
+import { CITY_CENTRE, inCity, normalizeAllergens } from "@/lib/rules";
 import { ProfileUpdate } from "@/lib/schemas";
 
 export const GET = api(async (req) => {
@@ -16,7 +16,7 @@ export const PUT = api(async (req) => {
   // New city without coordinates -> use that city's centre as the delivery point.
   const [lat, lng] = p.lat !== undefined && p.lng !== undefined ? [p.lat, p.lng] : p.city ? CITY_CENTRE[city] : [user.lat, user.lng];
   // A shared location must be in the profile's city, or restaurants and ETAs would be for the wrong place.
-  if (p.lat !== undefined && distanceKm(lat, lng, ...CITY_CENTRE[city]) > 60) {
+  if (p.lat !== undefined && !inCity(city, lat, lng)) {
     throw new AppError(`That location isn't in ${city}. Change your city in Profile first, or type the address.`, 422);
   }
   const rows = await q<User>(

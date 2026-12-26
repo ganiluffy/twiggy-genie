@@ -21,7 +21,7 @@ Also: phone number login with a one-time code (`/login`), every order with live 
 |---|---|---|
 | M1 Auth and profile (email + password, phone OTP; address, diet, allergens, budget; per-user carts and orders) | ✅ Done | `lib/auth.ts`, `lib/otp.ts`, `/profile` |
 | M2 Commerce API (filters, ETA = prep + distance travel, lifecycle simulator, closed restaurants refuse orders) | ✅ Done | `lib/commerce.ts`, `lib/rules.ts` |
-| M3 MCP server (required tools with typed schemas, bearer auth, confirmation id required) | ✅ Done; tested with the AI SDK MCP client (`npm run check:genie`) and `npm run smoke`. On the live link: MCP Inspector (CLI) listed all 13 tools and placed an order; `place_order` with a fake or reused id is refused, no token gets 401 | `app/mcp/route.ts`, `lib/mcp-tools.ts` |
+| M3 MCP server (required tools with typed schemas, bearer auth, confirmation id required) | ✅ Done; tested with the AI SDK MCP client (`npm run check:genie`) and `npm run smoke`. On the live link: MCP Inspector (CLI) listed all the tools (13 at the time; now 14 with `share_my_location`) and placed an order; `place_order` with a fake or reused id is refused, no token gets 401 | `app/mcp/route.ts`, `lib/mcp-tools.ts` |
 | M4 Genie agent (multi-turn edits, one clarifying question, preview then "yes") | ✅ Done | `lib/genie.ts`, `lib/confirm.ts` |
 | M5 Guardrails in code (allergen, diet, ₹2,000 second ask, injected text) | ✅ Done | `lib/rules.ts`, `lib/commerce.ts` |
 | M6 Evals (40 intents, success, violations, tool calls, latency, cost) | ✅ Done; latest full run 39/40, see [Evals](#evals-m6) | `scripts/eval.mts` |
@@ -32,6 +32,8 @@ Also: phone number login with a one-time code (`/login`), every order with live 
 | Extra: AI budget manager, order from a food photo, admin dashboard | ✅ Done | `/spending`, `/chat`, `/admin` |
 | claude.ai web, Claude mobile and ChatGPT connectors (OAuth) | ✅ Done: Twiggy is its own OAuth 2.1 server (discovery, client registration or client metadata documents, PKCE S256, consent page). The whole flow is checked end to end by `npm run smoke` (14 checks). The token it issues is an ordinary MCP bearer token, so the brief's bearer contract and `/api/eval/token` are unchanged | `lib/oauth.ts`, `app/oauth/authorize`, `app/api/oauth/*`, `app/.well-known/*` |
 | Checkout: the bill shows the delivery address (change it, or use your current location) and a payment method (cash, UPI or card, all paid on delivery; no online payment, so no card or UPI details are collected). Both are saved with the bill: changing either needs a new bill and a new yes, and `place_order` refuses an old confirmation id if the address changed. `preview_order` takes an optional `payment_method` | ✅ Done; 9 smoke checks | `lib/commerce.ts`, `components/ChatParts.tsx` |
+| Live delivery map: each active order shows the restaurant, your home and the rider 🛵 moving between them, with "Your rider is 2.4 km away, about 7 min". `track_order` returns `route` and `rider` (position, km_away, minutes_away), so assistants can answer "where is my rider?". The rider is simulated on a straight line, using the same timestamps as the order status | ✅ Done; unit test + smoke checks | `components/TrackMap.tsx`, `riderPosition` in `lib/rules.ts` |
+| Live location: in the web chat, if the browser already allows location, Genie uses where you are now; the bill's "Use my current location" asks. MCP assistants (Claude, ChatGPT, Cursor) can't read a phone's GPS, so the new `share_my_location` tool gives a one-time link (15 minutes, single use, can't be used to log in); the user opens it, taps "Share my live location", and the next bill uses it. A point outside the user's city is refused | ✅ Done; 8 smoke checks | `app/locate/page.tsx`, `app/api/locate/route.ts`, `lib/auth.ts` |
 | UI: food photo tiles, cart − 1 + buttons, floating cart bar and bottom tabs on phones, minutes-left tracker, light and dark themes | ✅ Done | `components/FoodChips.tsx`, `app/chat`, `components/SiteHeader.tsx` |
 
 Data lives only in **Postgres** (Neon in production, embedded PGlite locally). No MongoDB: carts, orders and one-time confirmation ids need transactions, unique constraints and atomic "use once" updates, which Postgres gives directly.
@@ -230,7 +232,7 @@ Safety: the link is a random 96-bit id and the only key; the public page never s
 
 ```bash
 npm test             # guardrails, yes-gate (incl. Hinglish), model fallback, meal and weather (lib/*.test.ts)
-npm run smoke        # end-to-end checks against a running server: MCP tools, guardrails, orders, checkout, admin, budget, photos, phone login, OAuth
+npm run smoke        # end-to-end checks against a running server: MCP tools, guardrails, orders, checkout, live location and map, admin, budget, photos, phone login, OAuth
                      # (add ADMIN_EMAIL=… ADMIN_PASSWORD=… in front to also test the admin login)
 npm run check:genie  # Genie wiring with a mock model (no LLM key needed)
 ```

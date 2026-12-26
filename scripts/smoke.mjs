@@ -246,6 +246,31 @@ console.log("Checkout: delivery address and payment");
   check("a location inside the city is accepted", (await rest("/api/profile", { method: "PUT", headers: asUser, body: JSON.stringify({ address: "12 MG Road", lat: 12.975, lng: 77.606 }) })).ok);
 }
 
+console.log("Live location and delivery map");
+{
+  const u = await evalToken({ diet: "veg", allergens: [], city: "Bengaluru", budget: 2000 });
+  const link = await call(u, "share_my_location");
+  check("share_my_location gives a one-time link", link.ok && /\/locate#tg_/.test(link.data.url) && link.data.expires_in_minutes === 15);
+  const code = link.data.url.split("#")[1];
+  const asLogin = await Promise.all([
+    fetch(`${BASE}/mcp`, { method: "POST", headers: { authorization: `Bearer ${code}`, "content-type": "application/json", accept: "application/json, text/event-stream" }, body: "{}" }),
+    rest("/api/cart", { headers: { authorization: `Bearer ${code}` } }),
+  ]);
+  check("a location link can't be used as a login token", asLogin.every((r) => r.status === 401));
+  const send = (b) => rest("/api/locate", { method: "POST", body: JSON.stringify({ token: code, ...b }) });
+  check("a location outside the city is refused", (await send({ lat: 28.61, lng: 77.21 })).status === 422);
+  check("a live location inside the city is saved", (await send({ lat: 12.9352, lng: 77.6245, address: "Flat 4B, Koramangala" })).ok);
+  check("the link works only once", (await send({ lat: 12.9352, lng: 77.6245 })).status === 410);
+  await call(u, "add_to_cart", { dish_id: safe.id, quantity: 1 });
+  const bill = await call(u, "preview_order");
+  check("the bill uses the shared location", bill.data.deliver_to.startsWith("Flat 4B, Koramangala"));
+  const placed = await call(u, "place_order", { confirmation_id: bill.data.confirmation_id });
+  const tracked = await call(u, "track_order", { order_id: placed.data.order_id });
+  const r = tracked.data.route;
+  check("track_order has the route for the map", r && Math.abs(r.deliver_to.lat - 12.9352) < 1e-6 && typeof r.restaurant.lat === "number");
+  check("no rider position before the food leaves", tracked.data.rider === null);
+}
+
 console.log("OAuth (claude.ai / ChatGPT connectors)");
 {
   const unauth = await fetch(`${BASE}/mcp`, { method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) });

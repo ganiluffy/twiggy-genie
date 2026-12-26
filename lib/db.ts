@@ -45,7 +45,8 @@ CREATE TABLE IF NOT EXISTS tokens (
 );
 -- 'admin' sessions come only from the admin login and are kept apart from customer sessions and MCP tokens.
 ALTER TABLE tokens DROP CONSTRAINT IF EXISTS tokens_kind_check;
-ALTER TABLE tokens ADD CONSTRAINT tokens_kind_check CHECK (kind IN ('session', 'mcp', 'admin'));
+-- 'locate' = a one-time, 15-minute link an assistant gives the user to share their phone's location.
+ALTER TABLE tokens ADD CONSTRAINT tokens_kind_check CHECK (kind IN ('session', 'mcp', 'admin', 'locate'));
 CREATE TABLE IF NOT EXISTS cart_items (
   user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE, dish_id text NOT NULL REFERENCES dishes(id),
   qty int NOT NULL CHECK (qty BETWEEN 1 AND 50), added_at timestamptz NOT NULL DEFAULT now(),
@@ -74,6 +75,9 @@ CREATE INDEX IF NOT EXISTS orders_user_idx ON orders (user_id, placed_at DESC);
 ALTER TABLE previews ADD COLUMN IF NOT EXISTS deliver_to text;
 ALTER TABLE previews ADD COLUMN IF NOT EXISTS payment_method text NOT NULL DEFAULT 'cash';
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_method text NOT NULL DEFAULT 'cash';
+-- Where the order goes (for the live rider map); null on orders placed before this existed.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS lat double precision;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS lng double precision;
 -- OAuth for claude.ai / ChatGPT connectors: registered clients and single-use authorization codes (stored hashed).
 -- The access tokens they get are ordinary 'mcp' rows in tokens.
 CREATE TABLE IF NOT EXISTS oauth_clients (

@@ -1,7 +1,7 @@
 import type { McpServer, ServerContext } from "@modelcontextprotocol/server";
 import type { z } from "zod";
 import { AppError } from "./api";
-import { getUserById, type User } from "./auth";
+import { getUserById, issueToken, type User } from "./auth";
 import * as commerce from "./commerce";
 import * as S from "./schemas";
 
@@ -67,7 +67,7 @@ export function registerTools(server: McpServer) {
     S.PlaceOrderInput, S.OrderOutput, (u, a) => commerce.placeOrder(u, a.confirmation_id, a.extra_confirmation));
 
   tool(server, "track_order",
-    "Status of an order (PLACED, ACCEPTED, PREPARING, OUT_FOR_DELIVERY, DELIVERED or CANCELLED) with its timeline and estimated delivery time.",
+    "Status of an order (PLACED, ACCEPTED, PREPARING, OUT_FOR_DELIVERY, DELIVERED or CANCELLED) with its timeline and estimated delivery time. While OUT_FOR_DELIVERY, rider gives the delivery rider's position, km_away and minutes_away (\"Where is my rider?\").",
     S.TrackInput, S.OrderOutput, (u, a) => commerce.trackOrder(u, a.order_id), true);
 
   tool(server, "get_my_usual",
@@ -81,6 +81,13 @@ export function registerTools(server: McpServer) {
   tool(server, "get_spending",
     "The user's food spending: this week and last week (IST), this month, the last 8 weeks and 6 months, top restaurants, the monthly budget (remaining, used %, status ok/near/over) and cheaper swaps for the dishes they order most. Use for 'how much did I spend', 'am I over budget', 'help me save'.",
     S.PreviewInput, S.SpendingOutput, (u) => commerce.spendingSummary(u), true);
+
+  tool(server, "share_my_location",
+    "Get a one-time link (valid 15 minutes) that the user opens on their phone to share their live GPS location as the delivery point. Assistants can't read the phone's location themselves, so use this when the user says 'deliver to where I am', 'use my current/live location', or the address looks wrong. After they say it's done, call preview_order again: the bill shows the new delivery point.",
+    S.PreviewInput, S.LocationLinkOutput, async (u, _a, origin) => ({
+      url: `${origin}/locate#${await issueToken(u.id, "locate")}`, expires_in_minutes: 15,
+      next_step: "Give the user the url. When they say they've shared it, call preview_order again and confirm the new address with them.",
+    }));
 
   tool(server, "start_group_order",
     "Start a group order: returns a share link where friends add their own dishes from one restaurant into this user's cart. The user's diet and allergens apply to every dish friends add. Afterwards view_cart (each item lists who added it), preview_order and the user's yes work as usual. Starting a new link ends the previous one.",

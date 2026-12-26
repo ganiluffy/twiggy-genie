@@ -159,6 +159,7 @@ export default function ChatPage() {
   const [photo, setPhoto] = useState<string | null>(null);
   const [saving, setSaving] = useState(false); // a quantity change is on its way to the server
   const [cartNote, setCartNote] = useState("");
+  const [liveLoc, setLiveLoc] = useState(""); // set when the browser already allows location and we used it
   const [staleKey, setStaleKey] = useState(""); // the bill that was on screen when the user last changed the cart by hand
   const inputRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -182,6 +183,22 @@ export default function ChatPage() {
     // A food tile on the home page links to /chat?q=...: put that text in the message box, don't send it.
     const q = new URLSearchParams(location.search).get("q");
     if (q) { setInput(q.slice(0, 200)); history.replaceState(null, "", "/chat"); }
+  }, []);
+
+  // Live location: only if the user has already allowed it for this site (never a surprise permission pop-up here;
+  // the bill's "Use my current location" button is where we ask). The server refuses a point outside their city.
+  useEffect(() => {
+    navigator.permissions?.query({ name: "geolocation" }).then((perm) => {
+      if (perm.state !== "granted") return;
+      navigator.geolocation.getCurrentPosition(async (p) => {
+        try {
+          await apiFetch("/api/profile", { method: "PUT", body: { lat: p.coords.latitude, lng: p.coords.longitude } });
+          setLiveLoc("📍 Live location on: the rider comes to where you are now.");
+        } catch (e) {
+          setLiveLoc(`📍 ${(e as Error).message}`);
+        }
+      }, () => {}, { timeout: 10000 });
+    }).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -382,6 +399,7 @@ export default function ChatPage() {
           )}
 
           <form onSubmit={(e) => { e.preventDefault(); send(input); }} className="px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
+            {liveLoc && <p className="mx-auto mb-1 max-w-2xl text-xs text-dust" aria-live="polite">{liveLoc}</p>}
             {photo && (
               <div className="mx-auto mb-2 flex max-w-2xl items-center gap-3 text-sm text-dust">
                 <img src={photo} alt="Photo to send" className="size-14 rounded-2xl object-cover" /> {/* eslint-disable-line @next/next/no-img-element */}

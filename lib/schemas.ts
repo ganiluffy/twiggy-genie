@@ -94,6 +94,17 @@ export const UpdateCartInput = z.object({
 });
 
 export const PreviewInput = z.object({});
+export const LocationLinkOutput = z.object({
+  url: z.string().describe("One-time link for the user to open on their phone; it asks for their live location"),
+  expires_in_minutes: z.number(),
+  next_step: z.string(),
+});
+export const LocateInput = z.object({
+  token: z.string().min(10).max(200),
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+  address: z.string().max(300).optional().describe("Flat and street, so the rider can find the door"),
+});
 
 // Pay on delivery only: there is no online payment, so no card or UPI details are ever collected.
 export const PAYMENT_METHODS = { cash: "Cash on delivery", upi: "UPI on delivery (scan the rider's QR)", card: "Card on delivery (rider's card machine)" } as const;
@@ -184,6 +195,8 @@ export const PreviewOutput = CartOutput.extend({
   next_step: z.string(),
 });
 
+const LatLng = z.object({ lat: z.number(), lng: z.number() });
+
 export const OrderOutput = z.object({
   order_id: z.string(),
   status: z.enum([...ORDER_STAGES, "CANCELLED"]),
@@ -199,6 +212,9 @@ export const OrderOutput = z.object({
   estimated_delivery_at: z.string(),
   can_cancel: z.boolean(),
   timeline: z.array(z.object({ status: z.string(), at: z.string() })),
+  route: z.object({ restaurant: LatLng, deliver_to: LatLng }).nullable().describe("Restaurant and delivery point, for a map"),
+  rider: LatLng.extend({ km_away: z.number(), minutes_away: z.number() }).nullable()
+    .describe("Delivery rider's position while OUT_FOR_DELIVERY (simulated), with distance and minutes to the customer; null otherwise"),
 });
 
 export const UsualOutput = z.object({

@@ -230,3 +230,21 @@ export function summarizeSpending(orders: SpendOrder[], now: Date, monthlyBudget
     top_restaurants: [...byRestaurant].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([name, total]) => ({ name, total })),
   };
 }
+
+// Where the delivery rider is: waiting at the restaurant until the food leaves, then moving at a steady pace along
+// the straight line to the customer, arriving at the delivery time. Simulated (there is no real rider), but it uses
+// the same timestamps as the order status, so map, status and ETA always agree.
+// ponytail: straight line, not the street route; add a routing service if a real road path is wanted.
+export function riderPosition(
+  from: { lat: number; lng: number }, to: { lat: number; lng: number }, leavesAtMs: number, arrivesAtMs: number, nowMs: number,
+): { lat: number; lng: number; progress: number } {
+  const span = arrivesAtMs - leavesAtMs;
+  const progress = span <= 0 ? (nowMs >= arrivesAtMs ? 1 : 0) : Math.min(1, Math.max(0, (nowMs - leavesAtMs) / span));
+  return { lat: from.lat + (to.lat - from.lat) * progress, lng: from.lng + (to.lng - from.lng) * progress, progress };
+}
+
+// Is a shared location in the profile's city? Restaurants and ETAs are per city, so anything else is refused.
+export const MAX_KM_FROM_CITY_CENTRE = 60;
+export function inCity(city: City, lat: number, lng: number): boolean {
+  return distanceKm(lat, lng, ...CITY_CENTRE[city]) <= MAX_KM_FROM_CITY_CENTRE;
+}

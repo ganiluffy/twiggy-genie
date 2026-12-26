@@ -1,7 +1,7 @@
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { q } from "./db";
 import { AppError } from "./api";
-import { CITY_CENTRE, normalizeAllergens, type City, type Diet } from "./rules";
+import { CITY_CENTRE, inCity, normalizeAllergens, type City, type Diet } from "./rules";
 
 export type User = {
   id: string; email: string | null; phone: string | null; name: string; address: string; city: City; lat: number; lng: number;
@@ -27,10 +27,11 @@ export function verifyPassword(password: string, stored: string): boolean {
 // Tokens are random; only their SHA-256 is stored, so a database leak doesn't leak usable tokens.
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 
-export async function issueToken(userId: string, kind: "session" | "mcp" | "admin"): Promise<string> {
+export async function issueToken(userId: string, kind: "session" | "mcp" | "admin" | "locate"): Promise<string> {
   const token = `tg_${randomBytes(32).toString("base64url")}`;
   const expires = kind === "session" ? new Date(Date.now() + SESSION_DAYS * 864e5)
     : kind === "admin" ? new Date(Date.now() + ADMIN_SESSION_HOURS * 36e5)
+    : kind === "locate" ? new Date(Date.now() + 15 * 6e4)
     : null; // MCP tokens live until revoked
   await q("INSERT INTO tokens (hash, user_id, kind, expires_at) VALUES ($1, $2, $3, $4)", [sha256(token), userId, kind, expires]);
   return token;
@@ -47,11 +48,28 @@ export async function revokeMcpTokens(userId: string): Promise<number> {
 
 const U_COLS = USER_COLS.split(", ").map((c) => "u." + c).join(", ");
 
-// Customer sessions and MCP tokens. Admin sessions never work here (no shopping or MCP as an admin session).
+// Location link (from the share_my_location tool): sets the user's delivery point once, then stops working.
+export async function setLocationFromLink(token: string, lat: number, lng: number, address?: string): Promise<User> {
+  const [user] = await q<User>(
+    `SELECT ${U_COLS} FROM tokens t JOIN users u ON u.id = t.user_id
+     WHERE t.hash = $1 AND t.kind = 'locate' AND t.expires_at > now()`, [sha256(token)]);
+  if (!user) throw new AppError("This location link has expired or was already used. Ask your assistant for a new one.", 410);
+  if (!inCity(user.city as City, lat, lng)) {
+    throw new AppError(`You seem to be outside ${user.city}. Change your city in Profile on the website, or type your address there.`, 422);
+  }
+  const [updated] = await q<User>(`UPDATE users SET lat = $2, lng = $3, address = COALESCE($4, address) WHERE id = $1 RETURNING ${USER_COLS}`,
+    [user.id, lat, lng, address?.trim() || null]);
+  await q("DELETE FROM tokens WHERE hash = $1", [sha256(token)]);
+  return updated;
+}
+
+
+// Customer sessions and MCP tokens only. Admin sessions and location links never work here: a location link can set
+// the user's location once and nothing else.
 export async function userFromToken(token: string): Promise<User | null> {
   const rows = await q<User>(
     `SELECT ${U_COLS} FROM tokens t JOIN users u ON u.id = t.user_id
-     WHERE t.hash = $1 AND t.kind <> 'admin' AND (t.expires_at IS NULL OR t.expires_at > now())`,
+     WHERE t.hash = $1 AND t.kind IN ('session', 'mcp') AND (t.expires_at IS NULL OR t.expires_at > now())`,
     [sha256(token)],
   );
   return rows[0] ?? null;

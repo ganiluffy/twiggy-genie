@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  riderPosition, inCity,
   baseDishName, canCancel, cleanDescription, dietAllows, dishSimilarity, dishViolations, extraConfirmationReasons, normalizeAllergens, normalizePhone,
   normalizeCity, normalizeDiet, orderStatus, strictestDiet, summarizeSpending,
 } from "./rules.ts";
@@ -112,4 +113,15 @@ test("spending summary in IST weeks and months", () => {
   assert.equal(s.projected_month_total, Math.round((1000 / 23) * 31));
   assert.equal(summarizeSpending([], now, null).budget, null);
   assert.equal(summarizeSpending(orders, now, 900).budget!.status, "over");
+});
+
+test("rider waits at the restaurant, moves at a steady pace, then arrives", () => {
+  const shop = { lat: 12.9, lng: 77.6 }, home = { lat: 13.0, lng: 77.7 };
+  assert.deepEqual(riderPosition(shop, home, 1000, 2000, 500), { ...shop, progress: 0 });
+  const mid = riderPosition(shop, home, 1000, 2000, 1500);
+  assert.equal(mid.progress, 0.5);
+  assert.ok(Math.abs(mid.lat - 12.95) < 1e-9 && Math.abs(mid.lng - 77.65) < 1e-9);
+  assert.deepEqual(riderPosition(shop, home, 1000, 2000, 9999), { ...home, progress: 1 });
+  assert.equal(inCity("Bengaluru", 12.975, 77.606), true);
+  assert.equal(inCity("Bengaluru", 28.61, 77.21), false); // Delhi
 });
