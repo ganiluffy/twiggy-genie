@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  riderPosition, inCity,
+  riderPosition, inCity, canMove, orderClock, ROLE_PERMISSIONS,
   baseDishName, canCancel, cleanDescription, dietAllows, dishSimilarity, dishViolations, extraConfirmationReasons, normalizeAllergens, normalizePhone,
   normalizeCity, normalizeDiet, orderStatus, strictestDiet, summarizeSpending,
 } from "./rules.ts";
@@ -64,6 +64,24 @@ test("order lifecycle follows elapsed time", () => {
   assert.equal(at(40), "DELIVERED");
   assert.equal(orderStatus(0, 15, 20, true, 0, 10), "CANCELLED");
   assert.ok(canCancel("ACCEPTED") && !canCancel("PREPARING"));
+});
+
+test("staff-run orders move only when staff act", () => {
+  const min = 10_000, placed = 0;
+  const clock = (stageAt: object, now: number) => orderClock(placed, 15, 20, stageAt, now, 10);
+  assert.equal(orderStatus(placed, 15, 20, false, 500 * min, 10, {}), "PLACED"); // waits for staff, however long
+  const cooking = { ACCEPTED: new Date(5 * min).toISOString(), PREPARING: new Date(9 * min).toISOString() };
+  assert.equal(orderStatus(placed, 15, 20, false, 10 * min, 10, cooking), "PREPARING");
+  assert.equal(orderStatus(placed, 15, 20, false, 10 * min, 10, { ...cooking, READY: new Date(10 * min).toISOString() }), "PREPARING"); // customers never see READY
+  assert.deepEqual(clock(cooking, 10 * min).times.map((t) => t / min), [0, 5, 9, 24, 44]); // estimates count from the real steps
+  assert.equal(clock(cooking, 60 * min).times[3] / min, 60); // late: the estimate slides, never sits in the past
+});
+
+test("order moves and staff permissions", () => {
+  assert.ok(canMove("accept", "PLACED") && !canMove("accept", "ACCEPTED"));
+  assert.ok(!canMove("deliver", "PREPARING") && !canMove("dispatch", "PREPARING") && !canMove("cancel", "DELIVERED") && !canMove("reject", "CANCELLED"));
+  assert.deepEqual(ROLE_PERMISSIONS.kitchen, ["kitchen"]);
+  assert.ok(ROLE_PERMISSIONS.owner.includes("staff") && !ROLE_PERMISSIONS.manager.includes("staff"));
 });
 
 test("city and diet aliases", () => {

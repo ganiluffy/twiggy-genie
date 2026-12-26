@@ -272,3 +272,29 @@ export const BrowseInput = z.object({
 export type BrowseFilters = z.infer<typeof BrowseInput>;
 export type AddToCart = z.infer<typeof AddToCartInput>;
 export type SimilarFilters = z.infer<typeof SimilarInput>;
+
+// ---------- Admin panel ----------
+
+export const RangeInput = z.object({ days: z.coerce.number().int().min(1).max(90).catch(7) });
+export const OrderActionInput = z.object({
+  order_id: z.string().max(40),
+  action: z.enum(["accept", "start", "ready", "dispatch", "deliver", "reject", "cancel", "hold", "add_time", "courier", "issue", "collect"]),
+  text: z.string().trim().max(200).optional(), // reject/cancel reason, rider's name or delivery issue
+  minutes: z.number().int().min(1).max(60).optional(), // add_time
+});
+export const DishInput = z.object({
+  id: z.string().max(40).optional(), // missing = new dish
+  restaurant_id: z.string().max(40), name: z.string().trim().min(2).max(80), veg_type: VegType, jain_friendly: z.boolean(),
+  spice_level: z.number().int().min(0).max(5), allergens: z.array(z.enum(ALLERGENS)), price: z.number().int().min(1).max(100000),
+  prep_minutes: z.number().int().min(1).max(180), stock: z.number().int().min(0).max(100000).nullable(),
+}).refine((d) => !d.jain_friendly || d.veg_type === "veg", { message: "Only a veg dish can be Jain friendly", path: ["jain_friendly"] });
+export const DishStateInput = z.object({ id: z.string().max(40), action: z.enum(["sold_out", "available", "remove", "restore"]) });
+export const RestaurantInput = z.object({
+  id: z.string().max(40), is_open: z.boolean().optional(), manual_orders: z.boolean().optional(),
+  delay_minutes: z.number().int().min(0).max(120).optional(), reason: z.string().trim().max(200).optional(),
+});
+export const StaffInput = z.object({
+  id: z.uuid().optional(), // missing = new staff member
+  name: z.string().trim().min(1).max(100), email: z.email().max(200), role: z.enum(["manager", "order_manager", "kitchen", "delivery_manager"]),
+  restaurant_id: z.string().max(40).nullable(), password: z.string().min(12).max(200).optional(), disabled: z.boolean().default(false),
+});

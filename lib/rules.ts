@@ -128,13 +128,28 @@ export function stageStartMinutes(prep: number, travel: number): number[] {
   return [0, 1, 3, 3 + prep, 3 + prep + travel]; // simulated minutes after placing
 }
 
-export function orderStatus(placedAtMs: number, prep: number, travel: number, cancelled: boolean, nowMs: number, secondsPerMinute: number): OrderStatus {
-  if (cancelled) return "CANCELLED";
-  const elapsed = (nowMs - placedAtMs) / 1000 / secondsPerMinute;
-  const starts = stageStartMinutes(prep, travel);
-  let i = 0;
-  while (i + 1 < starts.length && elapsed >= starts[i + 1]) i++;
-  return ORDER_STAGES[i];
+// Steps staff have done, with the time of each. READY (packed, waiting for the rider) is shown to staff only:
+// customers and MCP still see PREPARING until the order leaves, so their contract doesn't change.
+export type StageAt = Partial<Record<"ACCEPTED" | "PREPARING" | "READY" | "OUT_FOR_DELIVERY" | "DELIVERED", string>>;
+
+// When each stage starts, and which stage the order is in now.
+// Autopilot (stageAt null): purely from elapsed time. Staff-run: a stage is reached only when staff did it, and the
+// stages still to come are estimates that slide forward while the order waits.
+export function orderClock(placedAtMs: number, prep: number, travel: number, stageAt: StageAt | null, nowMs: number, secondsPerMinute: number): { times: number[]; step: number } {
+  const starts = stageStartMinutes(prep, travel).map((m) => m * secondsPerMinute * 1000);
+  const times = [placedAtMs];
+  let step = 0;
+  for (let i = 1; i < starts.length; i++) {
+    const done = stageAt?.[ORDER_STAGES[i] as keyof StageAt];
+    if (!stageAt) times.push(placedAtMs + starts[i]);
+    else times.push(done ? Date.parse(done) : Math.max(times[i - 1] + starts[i] - starts[i - 1], nowMs));
+    if (stageAt ? done : nowMs >= times[i]) step = i;
+  }
+  return { times, step };
+}
+
+export function orderStatus(placedAtMs: number, prep: number, travel: number, cancelled: boolean, nowMs: number, secondsPerMinute: number, stageAt: StageAt | null = null): OrderStatus {
+  return cancelled ? "CANCELLED" : ORDER_STAGES[orderClock(placedAtMs, prep, travel, stageAt, nowMs, secondsPerMinute).step];
 }
 
 export function canCancel(status: OrderStatus): boolean {
@@ -168,7 +183,7 @@ export function dishSimilarity(a: { name: string; cuisine?: string }, b: { name:
 // ---------- Spending (AI budget manager) ----------
 
 const IST_OFFSET_MS = 330 * 60_000; // India has no daylight saving: IST is always UTC+5:30
-const istDay = (d: Date) => new Date(d.getTime() + IST_OFFSET_MS).toISOString().slice(0, 10); // "2026-12-23"
+export const istDay = (d: Date) => new Date(d.getTime() + IST_OFFSET_MS).toISOString().slice(0, 10); // "2026-12-23"
 
 // Monday of the IST week that contains d, as "YYYY-MM-DD".
 function istWeekStart(d: Date): string {
@@ -248,3 +263,38 @@ export const MAX_KM_FROM_CITY_CENTRE = 60;
 export function inCity(city: City, lat: number, lng: number): boolean {
   return distanceKm(lat, lng, ...CITY_CENTRE[city]) <= MAX_KM_FROM_CITY_CENTRE;
 }
+
+// ---------- Admin panel: who can do what, and which order steps are allowed ----------
+
+export const STAFF_ROLES = ["owner", "manager", "order_manager", "kitchen", "delivery_manager"] as const;
+export type StaffRole = (typeof STAFF_ROLES)[number];
+export type Permission = "dashboard" | "orders" | "kitchen" | "deliveries" | "menu" | "restaurants" | "customers" | "payments" | "reports" | "activity" | "staff";
+
+const MANAGER: Permission[] = ["dashboard", "orders", "kitchen", "deliveries", "menu", "restaurants", "customers", "payments", "reports", "activity"];
+export const ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
+  owner: [...MANAGER, "staff"],
+  manager: MANAGER,
+  order_manager: ["dashboard", "orders", "kitchen", "deliveries", "customers", "payments"],
+  kitchen: ["kitchen"],
+  delivery_manager: ["deliveries"],
+};
+
+export type AdminStage = OrderStatus | "READY";
+export const ADMIN_STAGES: AdminStage[] = ["PLACED", "ACCEPTED", "PREPARING", "READY", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"];
+
+// The only allowed moves. Anything else (accepting twice, delivering an uncooked order) is refused by the server.
+export const ORDER_MOVES = {
+  accept: { from: ["PLACED"], to: "ACCEPTED", perm: "orders", label: "Accept" },
+  start: { from: ["ACCEPTED"], to: "PREPARING", perm: "kitchen", label: "Start cooking" },
+  ready: { from: ["PREPARING"], to: "READY", perm: "kitchen", label: "Mark ready" },
+  dispatch: { from: ["READY"], to: "OUT_FOR_DELIVERY", perm: "deliveries", label: "Send out" },
+  deliver: { from: ["OUT_FOR_DELIVERY"], to: "DELIVERED", perm: "deliveries", label: "Mark delivered" },
+  reject: { from: ["PLACED"], to: "CANCELLED", perm: "orders", label: "Reject" },
+  cancel: { from: ["ACCEPTED", "PREPARING", "READY", "OUT_FOR_DELIVERY"], to: "CANCELLED", perm: "orders", label: "Cancel" },
+} as const satisfies Record<string, { from: readonly AdminStage[]; to: AdminStage; perm: Permission; label: string }>;
+export type OrderMove = keyof typeof ORDER_MOVES;
+
+export const canMove = (move: OrderMove, stage: AdminStage) => (ORDER_MOVES[move].from as readonly AdminStage[]).includes(stage);
+
+// Days in the admin panel are India days, whatever time zone the server runs in.
+export const istDayStart = (nowMs: number, daysAgo = 0) => new Date(Date.parse(`${istDay(new Date(nowMs))}T00:00:00+05:30`) - daysAgo * 864e5);

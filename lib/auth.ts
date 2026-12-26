@@ -1,7 +1,7 @@
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { q } from "./db";
 import { AppError } from "./api";
-import { CITY_CENTRE, inCity, normalizeAllergens, type City, type Diet } from "./rules";
+import { CITY_CENTRE, inCity, normalizeAllergens, ROLE_PERMISSIONS, type City, type Diet, type Permission, type StaffRole } from "./rules";
 
 export type User = {
   id: string; email: string | null; phone: string | null; name: string; address: string; city: City; lat: number; lng: number;
@@ -112,7 +112,7 @@ export async function createUser(u: NewUser): Promise<User> {
 }
 
 export async function loginUser(email: string, password: string): Promise<User> {
-  const rows = await q<User & { password_hash: string | null }>(`SELECT ${USER_COLS}, password_hash FROM users WHERE email = $1`, [email.toLowerCase()]);
+  const rows = await q<User & { password_hash: string | null }>(`SELECT ${USER_COLS}, password_hash FROM users WHERE email = $1 AND role = 'customer'`, [email.toLowerCase()]); // staff use /admin/login
   const row = rows[0];
   // ponytail: no rate limiting on login; add per-IP limits before real traffic
   if (!row?.password_hash || !verifyPassword(password, row.password_hash)) throw new AppError("Invalid email or password", 401);
@@ -140,6 +140,8 @@ export async function adminLogin(email: string, password: string): Promise<User>
   if (!adminEmail || adminPassword.length < 12) throw new AppError("Admin login is not set up on this server (ADMIN_EMAIL, ADMIN_PASSWORD of 12+ characters).", 503);
   // Check both, always, so a wrong email and a wrong password take the same time.
   const ok = sameSecret(email.trim().toLowerCase(), adminEmail) && sameSecret(password, adminPassword);
+  const staff = ok ? null : await staffLogin(email, password);
+  if (staff) return staff;
   if (!ok) {
     await new Promise((r) => setTimeout(r, 1000)); // ponytail: fixed delay per failure; add per-IP lockout if exposed to real attackers
     throw new AppError("Wrong admin email or password", 401);
@@ -156,13 +158,27 @@ export async function adminLogin(email: string, password: string): Promise<User>
   return created;
 }
 
-export async function requireAdmin(req: Request): Promise<User> {
+// Staff added by the owner: a normal password account that works only at the admin login.
+async function staffLogin(email: string, password: string): Promise<User | null> {
+  const [row] = await q<{ id: string; password_hash: string }>(
+    "SELECT id, password_hash FROM users WHERE email = $1 AND role = 'staff' AND disabled_at IS NULL", [email.trim().toLowerCase()]);
+  return row && verifyPassword(password, row.password_hash) ? getUserById(row.id) : null;
+}
+
+export type Staff = { id: string; name: string; email: string; role: StaffRole; restaurant_id: string | null; restaurant_name: string | null };
+
+// Every admin route goes through here: a valid admin session AND one of the permissions the route needs. The role is read
+// from the database each time, so disabling someone or changing their role takes effect on their next click.
+export async function requireStaff(req: Request, ...anyOf: Permission[]): Promise<Staff> {
   const token = tokenFromRequest(req, ADMIN_COOKIE);
-  const [user] = token ? await q<User>(
-    `SELECT ${U_COLS} FROM tokens t JOIN users u ON u.id = t.user_id
-     WHERE t.hash = $1 AND t.kind = 'admin' AND u.role = 'admin' AND t.expires_at > now()`,
+  const [staff] = token ? await q<Staff>(
+    `SELECT u.id, u.name, u.email, CASE WHEN u.role = 'admin' THEN 'owner' ELSE u.staff_role END AS role,
+            u.staff_restaurant_id AS restaurant_id, r.name AS restaurant_name
+     FROM tokens t JOIN users u ON u.id = t.user_id LEFT JOIN restaurants r ON r.id = u.staff_restaurant_id
+     WHERE t.hash = $1 AND t.kind = 'admin' AND u.role IN ('admin', 'staff') AND u.disabled_at IS NULL AND t.expires_at > now()`,
     [sha256(token)],
   ) : [];
-  if (!user) throw new AppError("Admin login required", 401);
-  return user;
+  if (!staff) throw new AppError("Admin login required", 401);
+  if (anyOf.length && !anyOf.some((p) => ROLE_PERMISSIONS[staff.role].includes(p))) throw new AppError("Your role doesn't allow this.", 403);
+  return staff;
 }

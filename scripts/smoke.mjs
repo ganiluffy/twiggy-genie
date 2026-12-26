@@ -116,6 +116,90 @@ check("a customer token can't open the admin API", (await rest("/api/admin/overv
 check("admin API needs a login", (await rest("/api/admin/overview")).status === 401);
 const adminLogin = (email, password) => rest("/api/admin/login", { method: "POST", body: JSON.stringify({ email, password }) });
 check("wrong admin password refused", [401, 503].includes((await adminLogin("admin@twiggy.test", "not-the-password-123")).status));
+// The admin panel against real customers ordering over MCP. Uses one Pune restaurant and puts everything back at the end.
+async function adminPanelChecks(owner) {
+  const get = async (section, who = owner) => { const r = await rest(`/api/admin/${section}`, { headers: who }); return { status: r.status, data: await r.json() }; };
+  const post = async (section, input, who = owner) => { const r = await rest(`/api/admin/${section}`, { method: "POST", headers: who, body: JSON.stringify(input) }); return { status: r.status, data: await r.json() }; };
+  const act = (order_id, action, extra = {}, who = owner) => post("order", { order_id, action, ...extra }, who);
+  const customer = () => evalToken({ diet: "nonveg", allergens: ["shellfish"], city: "Pune", budget: 5000 });
+  const shop = (await get("restaurants")).data.restaurants.find((r) => r.city === "Pune" && r.is_open && !r.manual_orders);
+  const c1 = await customer(), c2 = await customer();
+  const dish = (await call(c1, "get_menu", { restaurant_id: shop.id })).data.dishes.find((d) => d.allowed);
+  const preview = async (t) => { await call(t, "add_to_cart", { dish_id: dish.id }); return (await call(t, "preview_order")).data; };
+  const place = (t, p) => call(t, "place_order", { confirmation_id: p.confirmation_id, extra_confirmation: true });
+  const statusFor = async (t, id) => (await call(t, "track_order", { order_id: id })).data.status;
+
+  await post("restaurant", { id: shop.id, manual_orders: true });
+  const o = (await place(c1, await preview(c1))).data;
+  const row = (await get("orders?days=1")).data.orders.find((x) => x.order_id === o.order_id);
+  check("an order placed over MCP shows in admin live orders, waiting for staff", row?.stage === "PLACED" && row.manual && row.avoid.includes("shellfish"));
+  check("steps can't be skipped", (await act(o.order_id, "deliver")).status === 409);
+  const twice = await Promise.all([act(o.order_id, "accept"), act(o.order_id, "accept")]);
+  check("two people accepting at once: only one succeeds", twice.map((r) => r.status).sort().join() === "200,409");
+  check("the customer sees ACCEPTED over MCP", (await statusFor(c1, o.order_id)) === "ACCEPTED");
+
+  // A kitchen login for this restaurant only.
+  const email = "smoke-kitchen@twiggy.test", password = crypto.randomUUID();
+  const old = (await get("staff")).data.staff.find((m) => m.email === email);
+  const member = { id: old?.id, name: "Smoke Kitchen", email, role: "kitchen", restaurant_id: shop.id };
+  const added = await post("staff", { ...member, password, disabled: false });
+  const login = await adminLogin(email, password);
+  const cook = { cookie: `twiggy_admin=${decodeURIComponent((login.headers.get("set-cookie") ?? "").match(/twiggy_admin=([^;]+)/)?.[1] ?? "")}` };
+  check("owner adds kitchen staff, who can sign in", added.status === 200 && login.ok);
+  check("staff can't log in as a customer", (await rest("/api/auth/login", { method: "POST", body: JSON.stringify({ email, password }) })).status === 401);
+  check("kitchen staff can't open other sections", (await Promise.all(["overview", "customers", "report", "staff", "activity"].map((x) => get(x, cook)))).every((r) => r.status === 403));
+  const seen = (await get("orders?days=2", cook)).data.orders;
+  check("kitchen staff see only their restaurant, without names, addresses or prices", seen.length > 0 && seen.every((x) => x.restaurant_id === shop.id && x.customer === null && x.deliver_to === null && x.total === null && x.phone === null && x.email === null && x.items.every((i) => i.price === null)));
+  check("kitchen staff can't touch another restaurant's order", (await act(order.data.order_id, "start", {}, cook)).status === 403);
+  check("kitchen staff can't cancel or send out", (await act(o.order_id, "cancel", { text: "x" }, cook)).status === 403);
+  const cooked = [await act(o.order_id, "start", {}, cook), await act(o.order_id, "add_time", { minutes: 5 }, cook), await act(o.order_id, "ready", {}, cook)];
+  check("kitchen starts, adds time and marks ready", cooked.every((r) => r.status === 200) && cooked[2].data.order.stage === "READY");
+  check("the customer still sees PREPARING, and can't cancel now", (await statusFor(c1, o.order_id)) === "PREPARING" && !(await call(c1, "cancel_order", { order_id: o.order_id })).ok);
+  await act(o.order_id, "courier", { text: "Smoke Rider" });
+  check("payment can't be confirmed before delivery", (await act(o.order_id, "collect")).status === 409);
+  await act(o.order_id, "dispatch");
+  check("the customer sees OUT_FOR_DELIVERY", (await statusFor(c1, o.order_id)) === "OUT_FOR_DELIVERY");
+  const delivered = (await act(o.order_id, "deliver")).data.order;
+  check("delivered is not paid until staff confirm it", delivered.stage === "DELIVERED" && delivered.payment === "to confirm" && (await act(o.order_id, "collect")).data.order.payment === "collected");
+  check("the order's history lists every step", (await get(`order?id=${o.order_id}`)).data.log.map((l) => l.action).join() === "accept,start,add_time,ready,courier,dispatch,deliver,collect");
+
+  // Menu and stock: the last portion can be sold once.
+  const { id, name, veg_type, jain_friendly, spice_level, allergens, price, prep_minutes } = dish;
+  const full = { id, restaurant_id: shop.id, name, veg_type, jain_friendly, spice_level, allergens, price, prep_minutes };
+  check("stock is saved", (await post("dish", { ...full, stock: 1 })).status === 200);
+  const [p1, p2] = [await preview(c1), await preview(c2)];
+  const race = await Promise.all([place(c1, p1), place(c2, p2)]);
+  check("two customers, one portion left: only one order", race.filter((r) => r.ok).length === 1);
+  const inMenu = async () => (await call(c2, "get_menu", { restaurant_id: shop.id })).data.dishes.some((d) => d.id === id);
+  check("a dish with none left disappears from MCP", !(await inMenu()));
+  const winner = race.find((r) => r.ok).data.order_id;
+  const rejected = await act(winner, "reject", { text: "Dish not available" });
+  check("rejecting needs a reason and puts the portion back", rejected.data.order.stage === "CANCELLED" && (await inMenu()));
+  await post("dish", { ...full, stock: null });
+  await post("dish-state", { id, action: "sold_out" }, cook);
+  const listed = async () => (await (await rest(`/api/dishes?city=Pune&limit=60&q=${encodeURIComponent(`${name} ${shop.name}`)}`)).json()).dishes.some((d) => d.id === id);
+  check("sold out in the kitchen hides the dish on the website", !(await listed()));
+  await post("dish-state", { id, action: "available" });
+  check("back on sale shows it again", await listed());
+
+  // Pausing stops new orders and leaves placed ones alone. Delay is part of the ETA customers see.
+  const before = (await call(c2, "get_menu", { restaurant_id: shop.id })).data.dishes.find((d) => d.id === id).eta_minutes;
+  await post("restaurant", { id: shop.id, delay_minutes: 20 });
+  check("a busy-kitchen delay shows in the customer's ETA", (await call(c2, "get_menu", { restaurant_id: shop.id })).data.dishes.find((d) => d.id === id).eta_minutes === before + 20);
+  const c3 = await customer(), p3 = await preview(c3), kept = (await place(c3, p3)).data;
+  await post("restaurant", { id: shop.id, is_open: false, reason: "Smoke test" });
+  const c4 = await customer();
+  check("a paused restaurant takes no new orders", !(await call(c4, "add_to_cart", { dish_id: id })).ok);
+  check("pausing doesn't cancel orders already placed", (await statusFor(c3, kept.order_id)) === "PLACED");
+  await post("restaurant", { id: shop.id, is_open: true, manual_orders: false, delay_minutes: 0 });
+  check("customers can still cancel a waiting order", (await call(c3, "cancel_order", { order_id: kept.order_id })).ok);
+
+  const rep = (await get("report?days=1")).data;
+  check("reports add up", rep.order_count === Object.values(rep.stages).reduce((a, b) => a + b, 0) && rep.revenue === rep.daily.reduce((a, d) => a + d.amount, 0) && rep.collected > 0);
+  await post("staff", { ...member, id: (await get("staff")).data.staff.find((m) => m.email === email).id, disabled: true });
+  check("disabling staff signs them out at once", (await get("me", cook)).status === 401 && !(await adminLogin(email, password)).ok);
+  check("no password hashes leave the server", !JSON.stringify([(await get("staff")).data, (await get("activity")).data, (await get("customers?tests=1")).data]).includes("password_hash"));
+}
 // Full admin checks need the server's admin login: ADMIN_EMAIL=… ADMIN_PASSWORD=… npm run smoke
 if (process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD) {
   const res = await adminLogin(process.env.ADMIN_EMAIL, process.env.ADMIN_PASSWORD);
@@ -127,6 +211,7 @@ if (process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD) {
   check("an admin session is not an MCP token", (await mcp(adminToken, "tools/list")).httpStatus === 401);
   check("an admin session can't shop as a customer", (await rest("/api/orders", { headers: { authorization: `Bearer ${adminToken}` } })).status === 401);
   check("admin email can't log in through the customer login", (await rest("/api/auth/login", { method: "POST", body: JSON.stringify({ email: process.env.ADMIN_EMAIL, password: process.env.ADMIN_PASSWORD }) })).status === 401);
+  await adminPanelChecks(asAdmin);
   await rest("/api/admin/logout", { method: "POST", headers: asAdmin });
   check("admin logout ends the session", (await rest("/api/admin/overview", { headers: asAdmin })).status === 401);
 } else {

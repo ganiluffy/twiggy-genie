@@ -118,7 +118,7 @@ export function DishCard({ dish: d, onAdd, adding, onOpen, tall = false }: { dis
         <div className="mt-auto flex items-center justify-between gap-2 pt-2">
           <div>
             <p className="font-display text-lg font-bold">{rupees(d.price)}</p>
-            <p className="text-xs text-dust"><span className="font-semibold text-mint">★ {d.rating.toFixed(1)}</span> · {d.eta_minutes || d.prep_minutes} min</p>
+            <p className="text-xs text-dust"><span className="font-semibold text-mint">{d.rating ? `★ ${d.rating.toFixed(1)}` : "New"}</span> · {d.eta_minutes || d.prep_minutes} min</p>
           </div>
           <button type="button" onClick={() => onAdd(d)} disabled={adding}
             className="press min-h-11 rounded-full bg-haldi px-5 text-sm font-bold text-ink shadow-[0_6px_16px_-6px_var(--color-haldi)] hover:brightness-105 disabled:opacity-60">
@@ -159,7 +159,7 @@ export function DishDialog({ dish: d, onClose, onAdd, adding }: { dish: Dish | n
         <div className="flex items-start gap-2"><span className="mt-1.5"><VegMark type={d.veg_type} /></span><h2 className="font-display text-2xl font-bold leading-tight">{d.name}</h2></div>
         <p className="text-sm text-dust">{d.restaurant_name} · restaurant ★ {d.restaurant_rating}</p>
         <dl className="grid grid-cols-3 gap-2 text-center text-xs">
-          <div className="rounded-2xl bg-tawa p-2"><dt className="text-dust">Rating</dt><dd className="font-semibold text-mint">★ {d.rating.toFixed(1)}</dd></div>
+          <div className="rounded-2xl bg-tawa p-2"><dt className="text-dust">Rating</dt><dd className="font-semibold text-mint">{d.rating ? `★ ${d.rating.toFixed(1)}` : "New"}</dd></div>
           <div className="rounded-2xl bg-tawa p-2"><dt className="text-dust">Ready in</dt><dd className="font-semibold">{d.prep_minutes} min</dd></div>
           <div className="rounded-2xl bg-tawa p-2"><dt className="text-dust">Spice</dt><dd className="grid place-items-center pt-1"><Spice level={d.spice_level} /></dd></div>
         </dl>

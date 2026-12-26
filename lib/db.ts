@@ -78,6 +78,32 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_method text NOT NULL DEFAULT
 -- Where the order goes (for the live rider map); null on orders placed before this existed.
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS lat double precision;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS lng double precision;
+-- ---------- Admin panel ----------
+-- New columns are nullable, so the dataset seed below and existing rows keep working unchanged.
+-- Staff sign in at /admin/login. The owner is the ADMIN_EMAIL account; everyone else is added on the Staff page.
+ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
+ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('customer', 'admin', 'staff'));
+ALTER TABLE users ADD COLUMN IF NOT EXISTS staff_role text CHECK (staff_role IN ('manager', 'order_manager', 'kitchen', 'delivery_manager'));
+ALTER TABLE users ADD COLUMN IF NOT EXISTS staff_restaurant_id text REFERENCES restaurants(id); -- null = every restaurant
+ALTER TABLE users ADD COLUMN IF NOT EXISTS disabled_at timestamptz;
+-- stage_at: null = autopilot (status follows the clock). Otherwise staff run the order: {"ACCEPTED": time, ...} for each step done.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS stage_at jsonb;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS cancel_reason text;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS courier text;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery_issue text;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS paid_at timestamptz; -- set only when staff confirm the money was collected
+CREATE INDEX IF NOT EXISTS orders_placed_idx ON orders (placed_at DESC);
+ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS manual_orders boolean; -- true = new orders wait for staff
+ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS delay_minutes int CHECK (delay_minutes BETWEEN 0 AND 120);
+ALTER TABLE dishes ADD COLUMN IF NOT EXISTS sold_out_at timestamptz;
+ALTER TABLE dishes ADD COLUMN IF NOT EXISTS removed_at timestamptz; -- hidden, not deleted: old orders still point at it
+ALTER TABLE dishes ADD COLUMN IF NOT EXISTS stock int CHECK (stock >= 0); -- null = not counted
+-- Every admin change: who, what, when. Written in the same statement as the change itself.
+CREATE TABLE IF NOT EXISTS audit_log (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, at timestamptz NOT NULL DEFAULT now(), actor_id uuid, actor text NOT NULL,
+  role text NOT NULL, action text NOT NULL, target text NOT NULL, detail text NOT NULL DEFAULT '', restaurant_id text
+);
+CREATE INDEX IF NOT EXISTS audit_target_idx ON audit_log (target);
 -- OAuth for claude.ai / ChatGPT connectors: registered clients and single-use authorization codes (stored hashed).
 -- The access tokens they get are ordinary 'mcp' rows in tokens.
 CREATE TABLE IF NOT EXISTS oauth_clients (

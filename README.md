@@ -33,6 +33,7 @@ Also: phone number login with a one-time code (`/login`), every order with live 
 | G3 Live tracking pushed into the chat (SSE) | ✅ Done | `app/api/orders/[id]/events` |
 | Bonus: voice in and out, Hinglish, group orders from a shared link, time and weather suggestions | ✅ Done | see the sections below |
 | Extra: AI budget manager, order from a food photo, admin dashboard | ✅ Done | `/spending`, `/chat`, `/admin` |
+| Admin panel: live orders, kitchen screen, deliveries, menu and stock, restaurant pause and delay, customers, payments, reports, staff roles, activity log. See [What the admin panel does](#what-the-admin-panel-does) | ✅ Done; 29 smoke checks with a real customer ordering over MCP | `app/admin`, `lib/admin.ts`, `app/api/admin/[section]` |
 | claude.ai web, Claude mobile and ChatGPT connectors (OAuth) | ✅ Done: Twiggy is its own OAuth 2.1 server (discovery, client registration or client metadata documents, PKCE S256, consent page). The whole flow is checked end to end by `npm run smoke` (14 checks). The token it issues is an ordinary MCP bearer token, so the brief's bearer contract and `/api/eval/token` are unchanged | `lib/oauth.ts`, `app/oauth/authorize`, `app/api/oauth/*`, `app/.well-known/*` |
 | Checkout: the bill shows the delivery address (change it, or use your current location) and a payment method (cash, UPI or card, all paid on delivery; no online payment, so no card or UPI details are collected). Both are saved with the bill: changing either needs a new bill and a new yes, and `place_order` refuses an old confirmation id if the address changed. `preview_order` takes an optional `payment_method` | ✅ Done; 9 smoke checks | `lib/commerce.ts`, `components/ChatParts.tsx` |
 | Live delivery map: each active order shows the restaurant, your home and the rider 🛵 moving between them, with "Your rider is 2.4 km away, about 7 min". `track_order` returns `route` and `rider` (position, km_away, minutes_away), so assistants can answer "where is my rider?". The rider is simulated on a straight line, using the same timestamps as the order status | ✅ Done; unit test + smoke checks | `components/TrackMap.tsx`, `riderPosition` in `lib/rules.ts` |
@@ -215,7 +216,7 @@ Safety: the link is a random 96-bit id and the only key; the public page never s
 
 - **Phone login (OTP).** Enter a 10-digit Indian mobile number and get a 6-digit code. Codes are stored only as a hash, expire in 5 minutes, allow 5 wrong tries, can be requested once every 30 seconds, and are deleted when used (`lib/otp.ts`). A new number creates the account with its city, diet and allergies in the same step. Codes are sent by SMS through Twilio when `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_FROM` are set. If an SMS can't be sent (a Twilio trial texts only verified numbers) and `OTP_DEMO_MODE=true`, the code is shown on screen instead, so graders can still log in; without demo mode the request fails with an error. Without them, **demo mode** shows the code on screen: on automatically in local dev, and in production only with `OTP_DEMO_MODE=true` (then anyone can log in as any number, so use it only for a demo with test data). Email and password login still works.
 - **Your orders (`/orders`).** Every order with items, total, address, a live status tracker, and a Cancel button while the restaurant hasn't started cooking. Also in the chat menu.
-- **Admin, with its own login (`/admin/login` → `/admin`).** Role-based: every user has a role, `customer` or `admin`. Customers sign up in the app; the admin account exists only on the server (`ADMIN_EMAIL` + `ADMIN_PASSWORD`, 12+ characters) and signs in only at `/admin/login`, never with a phone code, so demo-mode OTP can't open admin. The admin gets an 8-hour `admin` session in its own `SameSite=Strict` cookie. An admin session can't shop or act as an MCP token, a customer session or MCP token can't open admin pages (401), and the admin email can't sign in through the customer login. The dashboard shows all orders across customers, refreshed every 10 seconds: totals (orders, revenue, customers, accounts), filter by status, search by order id, customer, phone, email or restaurant, and the top restaurants.
+- **Admin, with its own login (`/admin/login` → `/admin`).** Role-based: every user has a role, `customer` or `admin`. Customers sign up in the app; the admin account exists only on the server (`ADMIN_EMAIL` + `ADMIN_PASSWORD`, 12+ characters) and signs in only at `/admin/login`, never with a phone code, so demo-mode OTP can't open admin. The admin gets an 8-hour `admin` session in its own `SameSite=Strict` cookie. An admin session can't shop or act as an MCP token, a customer session or MCP token can't open admin pages (401), and the admin email can't sign in through the customer login. The owner can add staff with limited roles, and every page of the panel is described [below](#what-the-admin-panel-does).
 
 ### How to use the admin login
 
@@ -225,15 +226,37 @@ Safety: the link is a random 96-bit id and the only key; the public page never s
 
    <img src="docs/admin-login.png" alt="Twiggy admin sign-in page with admin email and password fields" width="640">
 
-4. You land on **`/admin`**, the dashboard of every order across all customers. It refreshes every 10 seconds:
-   - **Totals** at the top: orders, revenue (not counting cancelled orders), customers who ordered, and accounts.
-   - **Status filters:** All, Placed, Accepted, Preparing, Out For Delivery, Delivered, Cancelled.
-   - **Search** by order id, customer, phone, email or restaurant.
-   - **Top restaurants** by number of orders, on the right.
+4. You land on **`/admin`**, the dashboard. The page list is on the left (at the top on phones).
 
-   <img src="docs/admin-dashboard.png" alt="Twiggy admin dashboard with order totals, status filters, search, order table and top restaurants" width="800">
+   <img src="docs/admin-dashboard.png" alt="Twiggy admin dashboard: what needs attention, totals, orders by stage, top dishes and recent orders" width="800">
 
-5. Click **Log out** (top right) when you're done. The admin session also ends by itself after 8 hours.
+5. Click **Log out** under the page list when you're done. The admin session also ends by itself after 8 hours.
+
+### What the admin panel does
+
+Everything runs on the same tables as the website and the MCP server, so a change made here is what customers and assistants see on their next request.
+
+| Page | What you can do |
+|---|---|
+| Dashboard | What needs a person now (orders waiting, late orders, delivery problems, payments to confirm, low stock), totals for today / 7 / 30 / 90 days, orders by stage |
+| Live orders | Accept, reject or cancel with a reason, move an order through each stage, see its history, contact the customer, print the receipt |
+| Kitchen | Tickets oldest first with timers, the customer's **allergies on the ticket**, **Cook together** (the same dish added up across tickets), +10 minutes, mark a dish sold out. No names, addresses or prices |
+| Deliveries | Assign a rider, send out, mark delivered, record a problem |
+| Menu | Add, edit, remove and restore dishes, allergens, price, cooking time, sold out, portions left |
+| Restaurants | Pause or open, let staff accept each new order, add a busy-kitchen delay to every ETA |
+| Customers, Payments, Reports | Order history and spend; payments confirmed by hand (pay on delivery); revenue, hours, dishes and cuisines, with CSV downloads |
+| Staff (owner only) | Add people as manager, order manager, kitchen or delivery manager, for one restaurant or all; disable them |
+| Activity | Who changed what and when |
+
+How it works:
+
+- **Autopilot or staff.** By default an order moves on the simulated clock, exactly as before. If a restaurant has "Staff accept each new order" on, or someone presses a button on an order, that order moves only when staff move it (`orders.stage_at`, `orderClock()` in `lib/rules.ts`). Customers and `track_order` see the same five statuses either way.
+- **Only valid steps.** The allowed moves are one table (`ORDER_MOVES`). Each update repeats the state it read, so if two people accept at once, one gets "someone else just updated this order".
+- **Roles are checked on the server** on every request (`requireStaff()` in `lib/auth.ts`), and staff tied to one restaurant only see that restaurant.
+- **Stock can't be oversold.** The order and the stock change are one SQL statement, and a database check refuses stock below zero.
+- **Every change is logged** in the same SQL statement as the change.
+
+Not built: scheduled orders and time slots, offers, ingredient inventory, dish photo upload and customisations (the dataset and the customer checkout have none of these), and online payments or refunds (Twiggy is pay on delivery).
 
 - **Several Gemini keys.** Put more than one key in `GOOGLE_GENERATIVE_AI_API_KEY`, separated by commas. Each chat request starts on the next key (round robin), and when a key is out of quota or busy the request moves to the next key, then the next model, looping back to the first key. Free-tier quota is counted per Google Cloud project, so keys must come from different projects to add quota.
 

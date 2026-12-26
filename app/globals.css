@@ -139,3 +139,10 @@ input, select, textarea {
 /* Empty states bob gently. */
 @keyframes float { 50% { transform: translateY(-6px); } }
 .float { display: inline-block; animation: float 2.4s ease-in-out infinite; }
+
+/* Admin: printing an order prints only the receipt. */
+@media print {
+  body:has(.receipt) * { visibility: hidden; }
+  .receipt, .receipt * { visibility: visible !important; }
+  .receipt { position: absolute; inset: 0; }
+}
