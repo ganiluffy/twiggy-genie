@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { Pool } from "pg";
 import restaurants from "@/data/restaurants.json";
 import dishes from "@/data/dishes.json";
@@ -115,23 +116,37 @@ CREATE TABLE IF NOT EXISTS oauth_codes (
 );
 `;
 
+// The dishes table carries a comment with this version once its tables and data are ready.
+const VERSION = createHash("sha256").update(SCHEMA).digest("hex").slice(0, 16);
+
 async function connect(): Promise<Db> {
   let db: Db;
   if (process.env.DATABASE_URL) {
-    db = new Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
-    await db.query(SCHEMA); // pg runs multiple statements when there are no params
+    const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
+    pool.on("error", (e) => console.error("Idle database connection closed:", e.message)); // Neon closes idle ones; without this Node exits
+    db = pool;
   } else {
     const { PGlite } = await import("@electric-sql/pglite");
     db = new PGlite(".pglite") as unknown as Db;
-    await db.exec!(SCHEMA);
   }
+  // Every cold start comes here. ALTER TABLE locks whole tables, so parallel cold starts used to block each other and
+  // fail requests. Now they only read the version, and the setup runs once per schema change.
+  const { rows } = await db.query("SELECT obj_description(to_regclass('dishes'), 'pg_class') AS version");
+  if ((rows[0] as { version: string | null }).version !== VERSION) await setUp(db);
+  return db;
+}
+
+async function setUp(db: Db) {
+  // Sent as one message, so Postgres runs it as one transaction and the lock lets one server do it at a time.
+  const sql = `SELECT pg_advisory_xact_lock(7421); ${SCHEMA}`;
+  await (db.exec ? db.exec(sql) : db.query(sql));
   // Seed once from the provided dataset; ON CONFLICT makes concurrent cold starts safe.
   const { rows } = await db.query("SELECT count(*)::int AS n FROM dishes");
   if ((rows[0] as { n: number }).n === 0) {
     await db.query("INSERT INTO restaurants SELECT * FROM jsonb_populate_recordset(null::restaurants, $1::jsonb) ON CONFLICT DO NOTHING", [JSON.stringify(restaurants)]);
     await db.query("INSERT INTO dishes SELECT * FROM jsonb_populate_recordset(null::dishes, $1::jsonb) ON CONFLICT DO NOTHING", [JSON.stringify(dishes)]);
   }
-  return db;
+  await db.query(`COMMENT ON TABLE dishes IS '${VERSION}'`); // last, so a setup that stopped halfway runs again
 }
 
 // One connection per server process (survives Next.js hot reload in dev).
