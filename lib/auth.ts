@@ -40,6 +40,11 @@ export async function revokeToken(token: string): Promise<void> {
   await q("DELETE FROM tokens WHERE hash = $1", [sha256(token)]);
 }
 
+// "Revoke all my tokens" on the profile page: disconnects every assistant using this user's MCP tokens.
+export async function revokeMcpTokens(userId: string): Promise<number> {
+  return (await q("DELETE FROM tokens WHERE user_id = $1 AND kind = 'mcp' RETURNING hash", [userId])).length;
+}
+
 const U_COLS = USER_COLS.split(", ").map((c) => "u." + c).join(", ");
 
 // Customer sessions and MCP tokens. Admin sessions never work here (no shopping or MCP as an admin session).
