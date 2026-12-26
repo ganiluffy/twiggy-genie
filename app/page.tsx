@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { DishArt, Spice, VegMark } from "@/components/Food";
+import { FoodChips } from "@/components/FoodChips";
 import { Logo } from "@/components/SiteHeader";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
@@ -36,7 +37,10 @@ export default function Home() {
             <Link href="/chat" className="rounded-full bg-haldi px-6 py-3 font-semibold text-ink hover:brightness-110">Start ordering</Link>
             <Link href="/login" className="rounded-full border border-steam px-6 py-3 font-semibold hover:border-haldi">Log in or sign up</Link>
           </div>
-          <p className="text-xs text-dust">120 restaurants · 3,000 dishes · 6 cities</p>
+          <div className="grid gap-3">
+            <p className="text-xs text-dust">Or tap a craving · 120 restaurants · 3,000 dishes · 6 cities</p>
+            <FoodChips />
+          </div>
         </section>
 
         {/* What a real exchange looks like */}

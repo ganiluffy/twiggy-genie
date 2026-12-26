@@ -74,6 +74,14 @@ input, select, textarea {
   animation: rise 0.35s ease-out both;
 }
 
+/* Cart counts pop when they change (the element is re-keyed on the new value). */
+@keyframes pop {
+  40% { transform: scale(1.25); }
+}
+.pop {
+  animation: pop 0.3s ease-out;
+}
+
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 

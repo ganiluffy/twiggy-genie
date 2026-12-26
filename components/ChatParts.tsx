@@ -10,7 +10,7 @@ type Preview = {
   restaurant: { name: string } | null; items: Item[]; total: number; budget: number; eta_minutes: number | null; deliver_to: string;
   warnings: string[]; needs_extra_confirmation: boolean; extra_confirmation_reasons: string[];
 };
-export type Order = { order_id: string; status: string; restaurant_name: string; items: Item[]; total: number; estimated_delivery_at: string; can_cancel: boolean; placed_at?: string; deliver_to?: string };
+export type Order = { order_id: string; status: string; restaurant_name: string; items: Item[]; total: number; estimated_delivery_at: string; can_cancel: boolean; placed_at?: string; eta_minutes?: number; deliver_to?: string };
 export type Dish = { id: string; name: string; veg_type: string; spice_level: number; price: number; rating: number; eta_minutes: number; allergens: string[] };
 export type Restaurant = {
   id: string; name: string; cuisine: string; rating: number; is_open: boolean; lat: number; lng: number; distance_km: number;
@@ -230,18 +230,41 @@ export function OrderCard({ initial, children }: { initial: Order; children?: (o
     return () => es.close();
   }, [order.order_id, done]);
 
+  // Tick every 5 s so the big "N min" counts down between status pushes.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (done) return;
+    const t = setInterval(() => setNow(Date.now()), 5000);
+    return () => clearInterval(t);
+  }, [done]);
+
   const step = STAGES.findIndex(([s]) => s === order.status);
-  const eta = new Date(order.estimated_delivery_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const deliverAt = new Date(order.estimated_delivery_at).getTime();
+  const eta = new Date(deliverAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  // Minutes left in the order's own (simulated) minutes: delivery is 3 + eta_minutes simulated minutes after placing
+  // (stageStartMinutes in lib/rules.ts), which gives the real milliseconds per simulated minute.
+  const msPerMin = order.placed_at && order.eta_minutes ? (deliverAt - new Date(order.placed_at).getTime()) / (order.eta_minutes + 3) : 60_000;
+  const minsLeft = Math.max(1, Math.ceil((deliverAt - now) / msPerMin));
   return (
     <section className="rise grid max-w-md gap-4 rounded-3xl border border-steam bg-kadai p-4">
       <header className="flex items-start justify-between gap-3">
         <div>
-          <h3 className="font-display text-lg font-semibold">
-            {order.status === "CANCELLED" ? "Order cancelled" : order.status === "DELIVERED" ? "Delivered. Enjoy!" : `Arriving by ${eta}`}
-          </h3>
-          <p className="text-xs text-dust">{order.restaurant_name} · <span className="font-mono">{order.order_id}</span></p>
+          {done ? (
+            <h3 className="font-display text-lg font-semibold">{order.status === "CANCELLED" ? "Order cancelled" : "Delivered. Enjoy!"}</h3>
+          ) : (
+            <>
+              <p className="text-xs text-dust">Arriving by {eta}</p>
+              <h3 className="font-display text-4xl font-bold leading-none tracking-tight" aria-live="polite">
+                <span key={minsLeft} className="rise inline-block">{minsLeft}</span> <span className="text-xl">min</span>
+              </h3>
+            </>
+          )}
+          <p className="mt-1 text-xs text-dust">{order.restaurant_name} · <span className="font-mono">{order.order_id}</span></p>
         </div>
-        <span className="font-mono text-sm">{rupees(order.total)}</span>
+        <span className="grid justify-items-end gap-1">
+          <span className="font-mono text-sm">{rupees(order.total)}</span>
+          {!done && <span className="rounded-full bg-mint/15 px-2.5 py-0.5 text-[11px] font-semibold text-mint">{STAGES[step]?.[2] ?? "Placed"}</span>}
+        </span>
       </header>
       {order.status !== "CANCELLED" && (
         <ol className="grid grid-cols-5" aria-label="Order progress">

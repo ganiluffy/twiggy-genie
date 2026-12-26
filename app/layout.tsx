@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import { Bricolage_Grotesque, Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import { SiteHeader } from "@/components/SiteHeader";
+import { SiteHeader, TabBar } from "@/components/SiteHeader";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -43,6 +43,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {/* Reads the URL, so pages with an id in their address stream it in. */}
         <Suspense fallback={null}><SiteHeader /></Suspense>
         {children}
+        <Suspense fallback={null}><TabBar /></Suspense>
       </body>
     </html>
   );

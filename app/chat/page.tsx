@@ -10,6 +10,7 @@ import {
   type Dish, type Restaurant, type ToolPart,
 } from "@/components/ChatParts";
 import { DishArt } from "@/components/Food";
+import { FoodChips } from "@/components/FoodChips";
 import { apiFetch, type Profile } from "@/lib/client";
 import { mealOfDay } from "@/lib/moment";
 
@@ -40,6 +41,7 @@ const Icon = {
   speak: <path d="M11 5 6 9H3v6h3l5 4V5zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />,
   bag: <><path d="M5 8h14l-1 12H6L5 8z" /><path d="M9 8V6a3 3 0 0 1 6 0v2" /></>,
   camera: <><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></>,
+  trash: <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />,
 };
 
 // Voice input and read-aloud language. en-IN also understands Hinglish.
@@ -76,21 +78,37 @@ function speak(text: string, lang = "en-IN") {
   speechSynthesis.speak(u);
 }
 
-function CartView({ cart, busy, onReview }: { cart: Cart | null; busy: boolean; onReview: () => void }) {
+type CartViewProps = { cart: Cart | null; busy: boolean; stale: boolean; note: string; onQty: (dishId: string, qty: number) => void; onReview: () => void };
+
+function CartView({ cart, busy, stale, note, onQty, onReview }: CartViewProps) {
   if (!cart?.restaurant) {
     return <p className="text-sm text-dust">Your cart is empty. Tell Genie what you feel like eating.</p>;
   }
   const pct = Math.min(100, (cart.total / cart.budget) * 100);
+  const step = "grid size-8 place-items-center rounded-full text-base hover:bg-steam active:scale-90 disabled:opacity-40";
   return (
     <div className="grid gap-3 text-sm">
       <p className="font-display font-semibold">{cart.restaurant.name}</p>
       {cart.items.map((i) => (
         <div key={i.dish_id} className="flex items-center gap-3">
           <DishArt name={i.name} size="sm" />
-          <span className="flex-1">{i.qty} × {i.name}{i.added_by?.length ? <span className="block text-xs text-dust">added by {i.added_by.join(", ")}</span> : null}</span>
-          <span className="font-mono">₹{i.line_total}</span>
+          <span className="min-w-0 flex-1">
+            <span className="block leading-tight">{i.name}</span>
+            {i.added_by?.length ? <span className="block text-xs text-dust">added by {i.added_by.join(", ")}</span> : null}
+            <span className="font-mono text-xs text-dust">₹{i.line_total}</span>
+          </span>
+          {/* Quantity 0 removes the dish (PATCH /api/cart). A change voids any bill already shown: the server's cart hash no longer matches. */}
+          <div role="group" aria-label={`Quantity of ${i.name}`} className="flex shrink-0 items-center rounded-full border border-steam">
+            <button type="button" disabled={busy} onClick={() => onQty(i.dish_id, i.qty - 1)} aria-label={i.qty === 1 ? `Remove ${i.name}` : `One less ${i.name}`} className={step}>
+              {i.qty === 1 ? <Svg d={Icon.trash} className="size-4" /> : "−"}
+            </button>
+            <span key={i.qty} className="pop w-5 text-center font-mono">{i.qty}</span>
+            <button type="button" disabled={busy || i.qty >= 50} onClick={() => onQty(i.dish_id, i.qty + 1)} aria-label={`One more ${i.name}`} className={step}>+</button>
+          </div>
         </div>
       ))}
+      {note && <p role="alert" className="text-xs text-chilli">{note}</p>}
+      {stale && <p className="rounded-xl bg-haldi/10 p-2 text-xs text-haldi">You changed the cart, so the last bill no longer counts. Review the bill again to order.</p>}
       <div className="flex justify-between border-t border-steam pt-3 font-semibold"><span>Total</span><span className="font-mono">₹{cart.total}</span></div>
       <div>
         <div className="h-1.5 overflow-hidden rounded-full bg-steam" role="meter" aria-valuemin={0} aria-valuemax={cart.budget} aria-valuenow={cart.total} aria-label="Budget used">
@@ -139,6 +157,9 @@ export default function ChatPage() {
   const [voiceError, setVoiceError] = useState("");
   const [voiceLang, setVoiceLang] = useState("en-IN");
   const [photo, setPhoto] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false); // a quantity change is on its way to the server
+  const [cartNote, setCartNote] = useState("");
+  const [staleKey, setStaleKey] = useState(""); // the bill that was on screen when the user last changed the cart by hand
   const inputRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -158,6 +179,9 @@ export default function ChatPage() {
   useEffect(() => {
     const saved = localStorage.getItem("voiceLang");
     if (saved) setVoiceLang(saved); // eslint-disable-line react-hooks/set-state-in-effect -- read once after mount
+    // A food tile on the home page links to /chat?q=...: put that text in the message box, don't send it.
+    const q = new URLSearchParams(location.search).get("q");
+    if (q) { setInput(q.slice(0, 200)); history.replaceState(null, "", "/chat"); }
   }, []);
 
   useEffect(() => {
@@ -225,6 +249,23 @@ export default function ChatPage() {
     if (n === "place_order" && !toolResult(p as ToolPart).error && toolResult(p as ToolPart).done) lastPreviewKey = "";
   }
 
+  async function setQty(dishId: string, quantity: number) {
+    setSaving(true);
+    setCartNote("");
+    try {
+      setCart(await apiFetch<Cart>("/api/cart", { method: "PATCH", body: { dish_id: dishId, quantity } }));
+      setStaleKey(lastPreviewKey);
+    } catch (e) {
+      setCartNote((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+  const billStale = lastPreviewKey !== "" && lastPreviewKey === staleKey;
+  const cartView = (
+    <CartView cart={cart} busy={busy || saving} stale={billStale} note={cartNote} onQty={setQty} onReview={() => send("Show me the bill for my cart")} />
+  );
+
   if (!profile) return <main className="grid h-dvh md:h-[calc(100dvh-4rem)] place-items-center text-sm text-dust">Setting the table…</main>;
 
   const hour = Number(new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", hourCycle: "h23" }));
@@ -243,7 +284,7 @@ export default function ChatPage() {
         </Link>
         <button onClick={() => setSheet("cart")} aria-label={`Cart, ${itemCount} items`}
           className={`flex h-10 items-center gap-1.5 rounded-full px-3 text-sm font-semibold lg:invisible ${itemCount ? "bg-haldi text-ink" : "bg-kadai text-dust"}`}>
-          <Svg d={Icon.bag} className="size-4" />{itemCount ? <span className="font-mono">₹{cart?.total}</span> : null}
+          <Svg d={Icon.bag} className="size-4" />{itemCount ? <span key={itemCount} className="pop font-mono">₹{cart?.total}</span> : null}
         </button>
       </header>
 
@@ -260,6 +301,7 @@ export default function ChatPage() {
                     </h1>
                     <p className="mt-3 max-w-md text-sm text-dust">Say it the way you&apos;d tell a friend. Genie checks your diet and allergies, shows you the bill, and orders only when you say yes.</p>
                   </div>
+                  <FoodChips onPick={(t) => { setInput(t); inputRef.current?.focus(); }} />
                   <div className="grid gap-2 sm:grid-cols-2">
                     {SUGGESTIONS.map(([e, s], i) => (
                       <button key={s} onClick={() => send(s)} style={{ animationDelay: `${i * 70}ms` }}
@@ -299,7 +341,7 @@ export default function ChatPage() {
                             onOrder={(u) => send(`Order my usual: ${u.usual_qty} × ${u.name} from ${u.restaurant_name} (dish ${u.id})`)} />
                         )}
                         {name === "preview_order" && d?.confirmation_id ? (
-                          <ConfirmCard data={d as never} active={key === lastPreviewKey && !busy}
+                          <ConfirmCard data={d as never} active={key === lastPreviewKey && !billStale && !busy}
                             onYes={() => send("Yes, place the order")} onChange={() => inputRef.current?.focus()} />
                         ) : null}
                         {["place_order", "cancel_order", "track_order"].includes(name) && d?.order_id ? <OrderCard initial={d as never} /> : null}
@@ -326,6 +368,18 @@ export default function ChatPage() {
               <div ref={bottomRef} />
             </div>
           </div>
+
+          {/* Phones: a cart bar above the message box (the sidebar shows the cart on large screens). */}
+          {itemCount > 0 && !sheet && (
+            <div className="px-3 pt-2 lg:hidden">
+              <button type="button" onClick={() => setSheet("cart")}
+                className="rise mx-auto flex w-full max-w-2xl items-center gap-3 rounded-full bg-haldi py-2 pl-2 pr-5 text-sm font-semibold text-ink shadow-lg shadow-black/20 hover:brightness-110 active:scale-[0.98]">
+                <span key={itemCount} className="pop grid size-7 place-items-center rounded-full bg-ink font-mono text-xs text-paper">{itemCount}</span>
+                <span className="flex-1 text-left">View cart</span>
+                <span className="font-mono">₹{cart?.total}</span>
+              </button>
+            </div>
+          )}
 
           <form onSubmit={(e) => { e.preventDefault(); send(input); }} className="px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
             {photo && (
@@ -356,7 +410,7 @@ export default function ChatPage() {
 
         <aside className="hidden w-80 shrink-0 overflow-y-auto border-l border-steam p-5 lg:block">
           <h2 className="mb-4 font-display text-lg font-semibold">Your cart</h2>
-          <CartView cart={cart} busy={busy} onReview={() => send("Show me the bill for my cart")} />
+          {cartView}
         </aside>
       </div>
 
@@ -385,7 +439,7 @@ export default function ChatPage() {
             ) : (
               <>
                 <h2 className="font-display text-lg font-semibold">Your cart</h2>
-                <CartView cart={cart} busy={busy} onReview={() => send("Show me the bill for my cart")} />
+                {cartView}
               </>
             )}
           </div>
