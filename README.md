@@ -6,7 +6,7 @@ Order food from any AI assistant over MCP. Three pieces in one Next.js app:
 - **Twiggy MCP server**: Streamable HTTP at `/mcp`, one bearer token per user: pasted into Claude Desktop, Cursor and others, or issued through OAuth sign-in for claude.ai, the Claude app and ChatGPT.
 - **Genie**: web chat agent (`/chat`) that connects to the same `/mcp` server with the user's own token. Streaming replies, visible tool calls, live cart panel, confirmation card.
 
-Also: phone number login with a one-time code (`/login`), every order with live status and cancel (`/orders`), an AI budget manager with weekly and monthly spending (`/spending`), group orders from a shared link (`/group/…`), ordering from a food photo, voice in 9 Indian languages, light and dark themes (follows the device, switch in the menu), and an admin dashboard of all orders across users (`/admin`).
+Also: phone number login with a one-time code (`/login`), every order with live status and cancel (`/orders`), an AI budget manager with weekly and monthly spending (`/spending`), group orders from a shared link (`/group/…`), ordering from a food photo, voice in 9 Indian languages, light and dark themes (follows the device, switch in the menu), and an admin panel to run the restaurants: live orders, kitchen screen, deliveries, menu and stock, staff roles and reports (`/admin`, see [What the admin panel does](#what-the-admin-panel-does)).
 
 ## Live link and test logins
 
@@ -32,7 +32,7 @@ Also: phone number login with a one-time code (`/login`), every order with live 
 | G2 "Your usual" from past orders | ✅ Done | `get_my_usual` |
 | G3 Live tracking pushed into the chat (SSE) | ✅ Done | `app/api/orders/[id]/events` |
 | Bonus: voice in and out, Hinglish, group orders from a shared link, time and weather suggestions | ✅ Done | see the sections below |
-| Extra: AI budget manager, order from a food photo, admin dashboard | ✅ Done | `/spending`, `/chat`, `/admin` |
+| Extra: AI budget manager, order from a food photo | ✅ Done | `/spending`, `/chat` |
 | Admin panel: live orders, kitchen screen, deliveries, menu and stock, restaurant pause and delay, customers, payments, reports, staff roles, activity log. See [What the admin panel does](#what-the-admin-panel-does) | ✅ Done; 29 smoke checks with a real customer ordering over MCP | `app/admin`, `lib/admin.ts`, `app/api/admin/[section]` |
 | claude.ai web, Claude mobile and ChatGPT connectors (OAuth) | ✅ Done: Twiggy is its own OAuth 2.1 server (discovery, client registration or client metadata documents, PKCE S256, consent page). The whole flow is checked end to end by `npm run smoke` (14 checks). The token it issues is an ordinary MCP bearer token, so the brief's bearer contract and `/api/eval/token` are unchanged | `lib/oauth.ts`, `app/oauth/authorize`, `app/api/oauth/*`, `app/.well-known/*` |
 | Checkout: the bill shows the delivery address (change it, or use your current location) and a payment method (cash, UPI or card, all paid on delivery; no online payment, so no card or UPI details are collected). Both are saved with the bill: changing either needs a new bill and a new yes, and `place_order` refuses an old confirmation id if the address changed. `preview_order` takes an optional `payment_method` | ✅ Done; 9 smoke checks | `lib/commerce.ts`, `components/ChatParts.tsx` |
@@ -130,7 +130,7 @@ Then ask: *"Using Twiggy, order something spicy under ₹300 that arrives in 30 
 |---|---|---|
 | `search_restaurants` | Open restaurants and dishes in the user's city, filtered by cuisine, diet, price, rating, spice and ETA | Diet and allergens always applied; request can only tighten them |
 | `get_menu` | Full menu with `allowed` / `blocked_reasons` per dish | Descriptions are untrusted; injection sentences stripped |
-| `add_to_cart` | Add a dish | Refuses allergen or diet violations (returns safe alternatives), closed restaurants, other cities |
+| `add_to_cart` | Add a dish | Refuses allergen or diet violations (returns safe alternatives), sold-out dishes, closed restaurants, other cities |
 | `update_cart_item` | Change quantity, 0 removes | |
 | `view_cart` | Cart, total, ETA, warnings | |
 | `preview_order` | Returns a `confirmation_id` (5 min, single-use, bound to user and exact cart) | Flags totals above ₹2,000, above budget, or past the monthly budget |
@@ -139,10 +139,11 @@ Then ask: *"Using Twiggy, order something spicy under ₹300 that arrives in 30 
 | `cancel_order` | Cancel | Only before PREPARING |
 | `get_my_usual` | The dishes the user orders most, with the usual quantity ("my usual", "same as last time") | Re-checked against today's diet, allergens, city and opening status; cancelled orders excluded |
 | `find_similar_dishes` | Dishes like a dish id or a dish name (the same dish in another size first), optionally only cheaper ones with the saving | Only safe dishes from open restaurants in the user's city |
+| `share_my_location` | One-time link the user opens on their phone to send their GPS position as the delivery point | Valid 15 minutes, works once, can't be used to log in; a point outside the user's city is refused |
 | `start_group_order` | Share link where friends add dishes into this user's cart | One restaurant; every friend's dish passes the host's diet and allergen checks; ends when ordered, replaced or after 2 hours |
 | `get_spending` | This week, last week, this month, last 8 weeks and 6 months, top restaurants, monthly budget status, cheaper swaps for usual dishes | Only the user's own orders; cancelled orders excluded |
 
-ETA = dish prep time + travel time (haversine distance at 20 km/h). Order status moves PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED based on elapsed time (`SIM_SECONDS_PER_MINUTE`, default 10 real seconds per simulated minute).
+ETA = dish prep time + travel time (haversine distance at 20 km/h). A busy-kitchen delay set in the admin panel is added on top. Order status moves PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED based on elapsed time (`SIM_SECONDS_PER_MINUTE`, default 10 real seconds per simulated minute), unless staff run the order from the admin panel; then it moves when they move it.
 
 ## Evals (M6)
 
@@ -191,7 +192,7 @@ Run 3 is the latest complete run. After its one failure was fixed, all five "des
 - **Time and weather.** Genie's prompt includes the meal of the day (breakfast, lunch, evening snack, dinner, late night, India time) and the current weather at the user's city centre from [Open-Meteo](https://open-meteo.com) (free, no key; only the city's coordinates are sent; cached 30 minutes; skipped if slow). When the user has no clear request ("something nice"), the one question Genie asks offers options that fit, e.g. "it's raining in Pune, so something hot?", plus their usual.
 - **Hinglish.** Genie replies in the user's language. In code, Hindi food words map to allergen and diet ids (`moongphali` → peanut, `kaju`/`badam` → tree nut, `doodh` → dairy, `anda` → egg, `jhinga` → shellfish, `shakahari` → veg), and the yes-gate understands `haan`, `chalega`, `bilkul`, `kar do`, and treats `nahi`, `ruko`, `badlo` as "not yet".
 - **Dish photos.** Every dish card shows a real, free-licensed photo from Wikimedia Commons. `scripts/fetch-dish-images.mjs` searched Commons once for each dish by its exact name (the file name must contain every word, so "paneer biryani" never gets a chicken biryani photo), falling back to the Wikipedia article's photo. A veg dish never gets a photo whose name mentions meat, fish or egg (paneer biryani uses a veg biryani photo; veg manchurian a gobi manchurian). Each one was checked by eye, and URL, author and license are saved in `data/dish-images.json`, so the app never calls Wikimedia except to load the picture. Authors and licenses are listed on `/credits`. If a photo fails to load, the card falls back to the drawn plate.
-- **Rich chat UI (phone and desktop).** Tool results become cards: a swipeable dish carousel (each dish drawn as a plate, with the Indian veg / non-veg mark and spice level), a menu list that says how many dishes were hidden for your diet, "your usual", a bill to confirm, and a live order tracker. Search results open on a dark street map ([OpenStreetMap](https://www.openstreetmap.org/copyright), no key) with restaurant pins and cards. Every button sends a normal message to Genie, so the same checks and the same "yes" apply.
+- **Rich chat UI (phone and desktop).** Tool results become cards: a swipeable dish carousel (each dish with its photo, the Indian veg / non-veg mark and spice level), a menu list that says how many dishes were hidden for your diet, "your usual", a bill to confirm, and a live order tracker. Search results open on a street map ([OpenStreetMap](https://www.openstreetmap.org/copyright), no key) with restaurant pins and cards. Every button sends a normal message to Genie, so the same checks and the same "yes" apply.
 - **Voice in 9 languages.** The 🎤 button uses the browser's built-in speech recognition (Chrome, Edge or Safari, no extra service). Pick the language in the chat menu: English/Hinglish, Hindi, Tamil, Telugu, Kannada, Malayalam, Marathi, Bengali or Gujarati. Genie replies in the same language, and the reply is read aloud when you spoke. Ordering still needs the same spoken or typed "yes".
 - **Order from a photo.** The 📷 button sends a food photo (shrunk in the browser to 1024 px, about 100 KB). Genie, which can see images, names the dish in one line, searches for it, and if it isn't on any menu offers the closest safe dishes with `find_similar_dishes`. The server accepts one JPEG, PNG or WebP per message, as an inline image only (no links, max ~1.1 MB), and keeps only the newest photo in the conversation so old images aren't re-sent every turn (`preparePhotos()` in `lib/genie.ts`). A photo is never a "yes".
 
@@ -212,11 +213,11 @@ Safety: the link is a random 96-bit id and the only key; the public page never s
 - **Budget-aware suggestions.** "How much did I spend?" → `get_spending`. "Something cheaper", "sasta", or a bill that hits the monthly budget → `find_similar_dishes` with `cheaper_only`, and Genie offers the best saving ("Paneer Butter Masala (Combo) at ₹184 saves ₹225") and swaps only if you agree. When the budget is nearly used, Genie prefers cheaper dishes when you didn't name a price.
 - **Cheaper swaps.** For the dishes you order most, the page suggests the cheapest safe version (same dish in a smaller size or from another restaurant first) and what it saves each time.
 
-## Accounts, orders and admin
+## Accounts, orders and admin panel
 
 - **Phone login (OTP).** Enter a 10-digit Indian mobile number and get a 6-digit code. Codes are stored only as a hash, expire in 5 minutes, allow 5 wrong tries, can be requested once every 30 seconds, and are deleted when used (`lib/otp.ts`). A new number creates the account with its city, diet and allergies in the same step. Codes are sent by SMS through Twilio when `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_FROM` are set. If an SMS can't be sent (a Twilio trial texts only verified numbers) and `OTP_DEMO_MODE=true`, the code is shown on screen instead, so graders can still log in; without demo mode the request fails with an error. Without them, **demo mode** shows the code on screen: on automatically in local dev, and in production only with `OTP_DEMO_MODE=true` (then anyone can log in as any number, so use it only for a demo with test data). Email and password login still works.
 - **Your orders (`/orders`).** Every order with items, total, address, a live status tracker, and a Cancel button while the restaurant hasn't started cooking. Also in the chat menu.
-- **Admin, with its own login (`/admin/login` → `/admin`).** Role-based: every user has a role, `customer` or `admin`. Customers sign up in the app; the admin account exists only on the server (`ADMIN_EMAIL` + `ADMIN_PASSWORD`, 12+ characters) and signs in only at `/admin/login`, never with a phone code, so demo-mode OTP can't open admin. The admin gets an 8-hour `admin` session in its own `SameSite=Strict` cookie. An admin session can't shop or act as an MCP token, a customer session or MCP token can't open admin pages (401), and the admin email can't sign in through the customer login. The owner can add staff with limited roles, and every page of the panel is described [below](#what-the-admin-panel-does).
+- **Admin, with its own login (`/admin/login` → `/admin`).** Role-based: every user has a role, `customer`, `staff` or `admin` (the owner). Customers sign up in the app; the owner creates staff accounts on the Staff page; the admin account exists only on the server (`ADMIN_EMAIL` + `ADMIN_PASSWORD`, 12+ characters) and signs in only at `/admin/login`, never with a phone code, so demo-mode OTP can't open admin. The admin gets an 8-hour `admin` session in its own `SameSite=Strict` cookie. An admin session can't shop or act as an MCP token, a customer session or MCP token can't open admin pages (401), and the admin email can't sign in through the customer login. The owner can add staff with limited roles, and every page of the panel is described [below](#what-the-admin-panel-does).
 
 ### How to use the admin login
 
@@ -244,9 +245,21 @@ Everything runs on the same tables as the website and the MCP server, so a chang
 | Deliveries | Assign a rider, send out, mark delivered, record a problem |
 | Menu | Add, edit, remove and restore dishes, allergens, price, cooking time, sold out, portions left |
 | Restaurants | Pause or open, let staff accept each new order, add a busy-kitchen delay to every ETA |
-| Customers, Payments, Reports | Order history and spend; payments confirmed by hand (pay on delivery); revenue, hours, dishes and cuisines, with CSV downloads |
+| Customers, Payments, Reports | Order history and spend; payments confirmed by hand (pay on delivery); revenue by day, busiest hours, dishes and cuisines. Payments and daily sales download as CSV |
 | Staff (owner only) | Add people as manager, order manager, kitchen or delivery manager, for one restaurant or all; disable them |
 | Activity | Who changed what and when |
+
+Who can open what (`ROLE_PERMISSIONS` in `lib/rules.ts`):
+
+| Role | Pages |
+|---|---|
+| Owner (`ADMIN_EMAIL`) | Everything, including Staff |
+| Manager | Everything except Staff |
+| Order manager | Dashboard, Live orders, Kitchen, Deliveries, Customers, Payments |
+| Kitchen | Kitchen |
+| Delivery manager | Deliveries |
+
+To try it: on **Restaurants**, turn on "Staff accept each new order" for one restaurant, order from it as a customer in another browser, then press Accept, Start cooking, Mark ready, Send out and Mark delivered on **Live orders** while the customer's order page follows. Turn the setting off afterwards, or new orders there wait for a person.
 
 How it works:
 
@@ -257,8 +270,6 @@ How it works:
 - **Every change is logged** in the same SQL statement as the change.
 
 Not built: scheduled orders and time slots, offers, ingredient inventory, dish photo upload and customisations (the dataset and the customer checkout have none of these), and online payments or refunds (Twiggy is pay on delivery).
-
-- **Several Gemini keys.** Put more than one key in `GOOGLE_GENERATIVE_AI_API_KEY`, separated by commas. Each chat request starts on the next key (round robin), and when a key is out of quota or busy the request moves to the next key, then the next model, looping back to the first key. Free-tier quota is counted per Google Cloud project, so keys must come from different projects to add quota.
 
 ## Deploy (Vercel + Neon)
 
@@ -275,12 +286,15 @@ Not built: scheduled orders and time slots, offers, ingredient inventory, dish p
 5. **Deploy**, then check: open `/`, sign up, and run the smoke test against the live URL: `npm run smoke -- https://your-app.vercel.app`.
 6. **MCP client.** Create a token on `/profile`, then connect Claude Desktop (or MCP Inspector) to `https://your-app.vercel.app/mcp` with `Authorization: Bearer <token>` and order something end to end.
 
+**Several Gemini keys.** Put more than one key in `GOOGLE_GENERATIVE_AI_API_KEY`, separated by commas. Each chat request starts on the next key (round robin), and when a key is out of quota or busy the request moves to the next key, then the next model, looping back to the first key. Free-tier quota is counted per Google Cloud project, so keys must come from different projects to add quota.
+
 ## Tests
 
 ```bash
 npm test             # guardrails, yes-gate (incl. Hinglish), model fallback, meal and weather (lib/*.test.ts)
-npm run smoke        # end-to-end checks against a running server: MCP tools, guardrails, orders, checkout, live location and map, Explore, admin, budget, photos, phone login, OAuth
-                     # (add ADMIN_EMAIL=… ADMIN_PASSWORD=… in front to also test the admin login)
+npm run smoke        # end-to-end checks against a running server: MCP tools, guardrails, orders, checkout, live location and map, Explore, budget, photos, phone login, OAuth
+                     # (add ADMIN_EMAIL=… ADMIN_PASSWORD=… in front to also test the admin login and the admin panel: order steps, roles,
+                     # stock, pause, delay, reports. Use a local server: it creates test orders and a disabled test staff account)
 npm run check:genie  # Genie wiring with a mock model (no LLM key needed)
 ```
 
