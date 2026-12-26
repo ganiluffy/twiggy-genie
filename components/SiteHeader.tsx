@@ -13,12 +13,14 @@ const LINKS = [
   { href: "/profile#mcp", label: "Connect MCP" },
 ];
 
+// A serving dome with the Genie spark on top. Same drawing as the browser tab icon (app/icon.svg).
 export function Logo({ className = "size-7" }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 32" aria-hidden className={className}>
       <rect width="32" height="32" rx="9" fill="var(--color-haldi)" />
-      <path d="M15 5.5c.9 6.1 3.4 8.6 9.5 9.5-6.1.9-8.6 3.4-9.5 9.5-.9-6.1-3.4-8.6-9.5-9.5 6.1-.9 8.6-3.4 9.5-9.5Z" fill="#fff" />
-      <path d="M24 19.5c.4 2.3 1.2 3.1 3.5 3.5-2.3.4-3.1 1.2-3.5 3.5-.4-2.3-1.2-3.1-3.5-3.5 2.3-.4 3.1-1.2 3.5-3.5Z" fill="#fff" />
+      <path d="M16 2.5c.6 3.7 1.8 4.9 5.5 5.5-3.7.6-4.9 1.8-5.5 5.5-.6-3.7-1.8-4.9-5.5-5.5 3.7-.6 4.9-1.8 5.5-5.5Z" fill="#fff"/>
+      <path d="M5.5 23.5a10.5 9 0 0 1 21 0Z" fill="#fff"/>
+      <rect x="3.5" y="25" width="25" height="3" rx="1.5" fill="#fff"/>
     </svg>
   );
 }
