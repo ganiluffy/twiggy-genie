@@ -185,6 +185,14 @@ export default function ChatPage() {
     if (q) { setInput(q.slice(0, 200)); history.replaceState(null, "", "/chat"); }
   }, []);
 
+  // "Checkout" on the cart page lands on /chat?checkout=1 and asks Genie for the bill straight away (the bill card
+  // then has Place order). Deferred and cancelled on cleanup, so React's dev double-run still sends it exactly once.
+  useEffect(() => {
+    if (!new URLSearchParams(location.search).has("checkout")) return;
+    const t = setTimeout(() => { history.replaceState(null, "", "/chat"); sendMessage({ text: "Show me the bill for my cart" }); }, 0);
+    return () => clearTimeout(t);
+  }, [sendMessage]);
+
   // Live location: only if the user has already allowed it for this site (never a surprise permission pop-up here;
   // the bill's "Use my current location" button is where we ask). The server refuses a point outside their city.
   useEffect(() => {

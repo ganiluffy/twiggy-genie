@@ -1,14 +1,15 @@
 @import "tailwindcss";
 
-/* Twiggy palette. Dark: a warm cast-iron kitchen at night, lit by turmeric.
-   Light: the same kitchen by day, on steel and cotton. The theme is set on <html data-theme>. */
+/* Twiggy palette. Light (default): warm cream, white cards, chilli-orange actions, curry-leaf green for "safe".
+   Dark: the same kitchen at night. The theme is set on <html data-theme>. Token names are kept from the first
+   design (tawa = page, kadai = card, haldi = primary action...) so every component re-skins from here. */
 @theme inline {
   --color-tawa: var(--tawa);     /* page */
   --color-kadai: var(--kadai);   /* cards and surfaces */
   --color-steam: var(--steam);   /* borders, raised controls */
   --color-rice: var(--rice);     /* text */
   --color-dust: var(--dust);     /* secondary text */
-  --color-haldi: var(--haldi);   /* turmeric: primary action, Genie */
+  --color-haldi: var(--haldi);   /* primary action, Genie (orange) */
   --color-mint: var(--mint);     /* safe, veg, checks */
   --color-chilli: var(--chilli); /* spice, warnings, blocks */
   --color-ink: #1c1a17;          /* text on turmeric and chilli fills, and on the paper bill: same in both themes */
@@ -19,37 +20,64 @@
 }
 
 :root {
+  color-scheme: light;
+  --tawa: #fff9f0;
+  --kadai: #ffffff;
+  --steam: #ece2d4;
+  --rice: #242424;
+  --dust: #6b6259;
+  --haldi: #ff6b35;
+  --mint: #245c43;
+  --chilli: #c2412b;
+  --shadow: 0 1px 2px rgb(66 40 10 / 0.05), 0 8px 24px -12px rgb(66 40 10 / 0.18);
+  --shadow-lift: 0 2px 4px rgb(66 40 10 / 0.06), 0 18px 40px -16px rgb(66 40 10 / 0.28);
+}
+
+:root[data-theme="dark"] {
   color-scheme: dark;
   --tawa: #1c1a17;
   --kadai: #26231f;
   --steam: #3a352e;
   --rice: #f3ece0;
   --dust: #a89f91;
-  --haldi: #f2b233;
+  --haldi: #ff7a45;
   --mint: #6cc79a;
   --chilli: #e8604a;
+  --shadow: 0 8px 24px -12px rgb(0 0 0 / 0.5);
+  --shadow-lift: 0 18px 40px -16px rgb(0 0 0 / 0.7);
 }
 
-:root[data-theme="light"] {
-  color-scheme: light;
-  --tawa: #f6f1e8;
-  --kadai: #fffcf7;
-  --steam: #e4dacb;
-  --rice: #221d17;
-  --dust: #685f53;
-  --haldi: #f2b233;
-  --mint: #1f7a4a;
-  --chilli: #c2412b;
+/* Orange fills stay bright, but orange text on cream is too faint to read, so text gets a deeper shade. */
+:root:not([data-theme="dark"]) :is(.text-haldi, .hover\:text-haldi:hover) {
+  color: #c2410c;
 }
 
-/* Turmeric fills stay bright in light mode, but turmeric text on a light page is unreadable, so text gets a deeper shade. */
-:root[data-theme="light"] :is(.text-haldi, .hover\:text-haldi:hover) {
-  color: #8f5600;
+/* Cards: white with a soft warm shadow; lift on hover where there is a mouse. */
+.card { background: var(--color-kadai); border: 1px solid var(--color-steam); box-shadow: var(--shadow); }
+.lift { transition: transform 0.2s ease, box-shadow 0.2s ease; }
+@media (hover: hover) { .lift:hover { transform: translateY(-3px); box-shadow: var(--shadow-lift); } }
+.press { transition: transform 0.1s ease; }
+.press:active { transform: scale(0.96); }
+
+/* Page backdrop: two very soft warm glows, so cream sections don't look flat. */
+.backdrop {
+  background:
+    radial-gradient(60rem 30rem at 85% -10%, color-mix(in srgb, var(--color-haldi) 12%, transparent), transparent 70%),
+    radial-gradient(40rem 24rem at -10% 30%, color-mix(in srgb, var(--color-mint) 8%, transparent), transparent 70%);
 }
 
-.theme-to-dark { display: none; }
-:root[data-theme="light"] .theme-to-dark { display: inline; }
-:root[data-theme="light"] .theme-to-light { display: none; }
+/* Loading skeleton */
+@keyframes shimmer { to { background-position: -200% 0; } }
+.skeleton {
+  background: linear-gradient(90deg, var(--color-steam) 25%, color-mix(in srgb, var(--color-steam) 40%, var(--color-kadai)) 50%, var(--color-steam) 75%);
+  background-size: 200% 100%; animation: shimmer 1.4s linear infinite;
+}
+
+html { scroll-behavior: smooth; }
+
+.theme-to-light { display: none; }
+:root[data-theme="dark"] .theme-to-light { display: inline; }
+:root[data-theme="dark"] .theme-to-dark { display: none; }
 
 body {
   background: var(--color-tawa);
@@ -91,7 +119,11 @@ input, select, textarea {
 
 /* Leaflet map (tiles darkened only in the dark theme) */
 .leaflet-container { background: var(--color-tawa); font-family: var(--font-geist-sans); }
-:root:not([data-theme="light"]) .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.85) saturate(0.35) sepia(0.25); }
+:root[data-theme="dark"] .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.85) saturate(0.35) sepia(0.25); }
 .leaflet-control-attribution { background: color-mix(in srgb, var(--color-tawa) 80%, transparent) !important; color: var(--color-dust) !important; }
 .leaflet-control-attribution a { color: var(--color-rice) !important; }
 .leaflet-bar a { background: var(--color-kadai) !important; color: var(--color-rice) !important; border-color: var(--color-steam) !important; }
+
+/* Empty states bob gently. */
+@keyframes float { 50% { transform: translateY(-6px); } }
+.float { display: inline-block; animation: float 2.4s ease-in-out infinite; }

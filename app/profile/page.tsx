@@ -36,10 +36,10 @@ export default function ProfilePage() {
   if (!profile) return <main className="p-10 text-sm text-dust">Loading…</main>;
 
   return (
-    <main className="mx-auto grid w-full max-w-2xl gap-6 px-4 py-8">
-      <div className="flex items-center justify-between">
+    <main className="mx-auto grid w-full grid-cols-1 max-w-2xl gap-6 px-4 py-8">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h1 className="font-display text-3xl font-bold">Your profile</h1>
-        <div className="flex gap-3 text-sm">
+        <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm">
           <Link href="/chat" className="text-haldi underline">Back to Genie</Link>
           <Link href="/orders" className="text-haldi underline">Your orders</Link>
           <Link href="/spending" className="text-haldi underline">Spending and budget</Link>

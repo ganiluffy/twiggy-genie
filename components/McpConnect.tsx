@@ -75,9 +75,9 @@ const APPS: App[] = [
 
 function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
   return (
-    <li className="grid grid-cols-[2rem_1fr] gap-3">
+    <li className="grid grid-cols-[2rem_minmax(0,1fr)] gap-3">
       <span className="grid size-8 place-items-center rounded-full bg-haldi font-mono text-sm font-bold text-ink">{n}</span>
-      <div className="grid min-w-0 gap-2 pt-1">
+      <div className="grid min-w-0 grid-cols-1 gap-2 pt-1">
         <h3 className="font-semibold">{title}</h3>
         {children}
       </div>
@@ -107,14 +107,14 @@ export function McpConnect() {
   }
 
   return (
-    <section id="mcp" className="grid gap-4 rounded-3xl border border-steam bg-kadai p-6">
+    <section id="mcp" className="grid grid-cols-1 gap-4 rounded-3xl border border-steam bg-kadai p-6">
       <h2 className="font-display text-lg font-semibold">Connect Claude, Cursor or any MCP assistant</h2>
       <p className="text-sm text-dust">
         Add Twiggy to your own AI assistant. It orders with your profile, diet and allergens, and the same safety checks as Genie:
         nothing is ordered until you confirm the bill.
       </p>
 
-      <ol className="grid gap-5">
+      <ol className="grid grid-cols-1 gap-5">
         <Step n={1} title="Create your token (skip for claude.ai / ChatGPT)">
           <div className="flex flex-wrap items-center gap-3">
             <button onClick={create} className="rounded-full border border-haldi px-4 py-2 text-sm font-medium text-haldi hover:bg-haldi/10 active:scale-95">
@@ -138,7 +138,7 @@ export function McpConnect() {
         </Step>
 
         <Step n={3} title={`Add Twiggy to ${app.label}`}>
-          <ol className="grid list-decimal gap-1 pl-5 text-sm text-dust marker:text-haldi">
+          <ol className="grid grid-cols-1 list-decimal gap-1 pl-5 text-sm text-dust marker:text-haldi">
             {app.steps.map((s) => <li key={s}>{s}</li>)}
           </ol>
           <div className="relative">

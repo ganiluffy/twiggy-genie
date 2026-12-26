@@ -11,6 +11,9 @@ Also: phone number login with a one-time code (`/login`), every order with live 
 ## Live link and test logins
 
 - **Live app:** https://twiggy-genie-iota-kohl.vercel.app (MCP endpoint: `https://twiggy-genie-iota-kohl.vercel.app/mcp`)
+
+  <img src="qr.png" alt="QR code for https://twiggy-genie-iota-kohl.vercel.app" width="160">
+
 - **Customer:** open `/login`, enter any 10-digit mobile number (for example `9000000001`) and pick a city and diet. Demo mode shows the 6-digit code on screen, so no SMS is needed. Or sign up with email and password.
 - **MCP / automated tests:** `POST /api/eval/token` (see [Get a test token](#get-a-test-token)) returns a bearer token for a fresh user with any profile.
 - **Admin (`/admin/login`):** the admin email and password are given in the submission form, not in this public repo, because the admin sees every customer's orders.
@@ -34,6 +37,7 @@ Also: phone number login with a one-time code (`/login`), every order with live 
 | Checkout: the bill shows the delivery address (change it, or use your current location) and a payment method (cash, UPI or card, all paid on delivery; no online payment, so no card or UPI details are collected). Both are saved with the bill: changing either needs a new bill and a new yes, and `place_order` refuses an old confirmation id if the address changed. `preview_order` takes an optional `payment_method` | ✅ Done; 9 smoke checks | `lib/commerce.ts`, `components/ChatParts.tsx` |
 | Live delivery map: each active order shows the restaurant, your home and the rider 🛵 moving between them, with "Your rider is 2.4 km away, about 7 min". `track_order` returns `route` and `rider` (position, km_away, minutes_away), so assistants can answer "where is my rider?". The rider is simulated on a straight line, using the same timestamps as the order status | ✅ Done; unit test + smoke checks | `components/TrackMap.tsx`, `riderPosition` in `lib/rules.ts` |
 | Live location: in the web chat, if the browser already allows location, Genie uses where you are now; the bill's "Use my current location" asks. MCP assistants (Claude, ChatGPT, Cursor) can't read a phone's GPS, so the new `share_my_location` tool gives a one-time link (15 minutes, single use, can't be used to log in); the user opens it, taps "Share my live location", and the next bill uses it. A point outside the user's city is refused | ✅ Done; 8 smoke checks | `app/locate/page.tsx`, `app/api/locate/route.ts`, `lib/auth.ts` |
+| Website redesign: cream / orange / deep-green look (dark theme still available); new home page (hero with dish search, the 8 real cuisines as photo categories, "Popular right now" and "Ready fastest" from the live data); **Explore** page with search suggestions, cuisine and veg filters, price/rating/speed sort, dish details sheet, favourites and recently viewed (these two are kept in the browser only); **Cart** page with thumbnails, − 1 + and a checkout button that opens Genie's bill (so address, payment and the confirmation step still apply); top bar with city, search and a live cart count. Dishes come from `GET /api/dishes`, which is read-only and, when logged in, only lists dishes the user can eat. No invented offers, fees or taxes | ✅ Done; 5 smoke checks; checked at 320–1440 px | `app/page.tsx`, `app/explore`, `app/cart`, `components/Shop.tsx` |
 | UI: food photo tiles, cart − 1 + buttons, floating cart bar and bottom tabs on phones, minutes-left tracker, light and dark themes | ✅ Done | `components/FoodChips.tsx`, `app/chat`, `components/SiteHeader.tsx` |
 
 Data lives only in **Postgres** (Neon in production, embedded PGlite locally). No MongoDB: carts, orders and one-time confirmation ids need transactions, unique constraints and atomic "use once" updates, which Postgres gives directly.
@@ -232,7 +236,7 @@ Safety: the link is a random 96-bit id and the only key; the public page never s
 
 ```bash
 npm test             # guardrails, yes-gate (incl. Hinglish), model fallback, meal and weather (lib/*.test.ts)
-npm run smoke        # end-to-end checks against a running server: MCP tools, guardrails, orders, checkout, live location and map, admin, budget, photos, phone login, OAuth
+npm run smoke        # end-to-end checks against a running server: MCP tools, guardrails, orders, checkout, live location and map, Explore, admin, budget, photos, phone login, OAuth
                      # (add ADMIN_EMAIL=… ADMIN_PASSWORD=… in front to also test the admin login)
 npm run check:genie  # Genie wiring with a mock model (no LLM key needed)
 ```

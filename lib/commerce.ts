@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { q } from "./db";
 import { AppError } from "./api";
 import { getUserById, type User } from "./auth";
-import { AddToCartInput, PAYMENT_METHODS, type AddToCart, type SearchFilters, type SimilarFilters } from "./schemas";
+import { AddToCartInput, PAYMENT_METHODS, type AddToCart, type BrowseFilters, type SearchFilters, type SimilarFilters } from "./schemas";
 import {
   canCancel, cleanDescription, dishSimilarity, dishViolations, distanceKm, extraConfirmationReasons, istMonthStart,
   normalizeAllergens, ORDER_STAGES, orderStatus, stageStartMinutes, strictestDiet, summarizeSpending, travelMinutes, type Diet,
@@ -82,6 +82,31 @@ export async function searchRestaurants(user: User, f: SearchFilters) {
     .slice(0, f.limit)
     .map((g) => ({ ...restaurantOut(user, g.r), dishes: g.dishes.sort((a, b) => b.rating - a.rating).slice(0, 4) }));
   return { constraints: { city: user.city, diet, avoid_allergens: avoid }, total_matching_dishes: total, results };
+}
+
+// The website's Explore grid and the home page's popular dishes: a flat, filterable list of real dishes.
+// Logged in: the user's city, and only dishes they can eat (same guardrail as search). Logged out: any city, all dishes.
+export async function browseDishes(user: User | null, f: BrowseFilters) {
+  const city = user?.city ?? f.city;
+  const { diet, avoid } = user ? constraintsFor(user) : { diet: null, avoid: [] as string[] };
+  const rows = await q<DishRow & { r: RestaurantRow }>(
+    `SELECT d.*, to_jsonb(r) AS r FROM dishes d JOIN restaurants r ON r.id = d.restaurant_id WHERE r.city = $1 AND r.is_open`, [city]);
+  const words = (f.q ?? "").toLowerCase().split(/\s+/).filter(Boolean).map((w) => (w.length > 3 ? w.replace(/s$/, "") : w));
+  const seen = new Set<string>();
+  const dishes = rows
+    .filter((d) => {
+      const hay = `${d.name} ${d.r.cuisine} ${d.r.name}`.toLowerCase();
+      if (words.some((w) => !hay.includes(w))) return false;
+      if (f.cuisine && d.r.cuisine !== f.cuisine) return false;
+      if (f.veg_only && d.veg_type !== "veg") return false;
+      return !diet || dishViolations(d, diet, avoid).length === 0;
+    })
+    .map((d) => ({ ...dishOut(d, user ? travelFor(user, d.r).minutes : 0), cuisine: d.r.cuisine, restaurant_id: d.r.id, restaurant_name: d.r.name, restaurant_rating: d.r.rating }))
+    .sort(f.sort === "price_asc" ? (a, b) => a.price - b.price : f.sort === "price_desc" ? (a, b) => b.price - a.price
+      : f.sort === "fastest" ? (a, b) => a.prep_minutes - b.prep_minutes : (a, b) => b.rating - a.rating)
+    // "Popular": one card per dish, so the grid isn't eight sizes of the same dosa.
+    .filter((d) => !f.distinct || (k => !seen.has(k) && !!seen.add(k))(d.name.replace(/(\s*\([^)]*\))+\s*$/, "")));
+  return { city, personalised: !!user, total: dishes.length, dishes: dishes.slice(0, f.limit) };
 }
 
 export async function getMenu(user: User, restaurantId: string) {

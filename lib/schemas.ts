@@ -258,5 +258,17 @@ export const SpendingOutput = z.object({
 });
 
 export type SearchFilters = z.infer<typeof SearchInput>;
+
+// Website only (GET /api/dishes query string): Explore grid and home page.
+export const BrowseInput = z.object({
+  city: z.enum(CITIES).catch("Bengaluru"),
+  q: z.string().max(100).optional(),
+  cuisine: z.string().max(40).optional(),
+  veg_only: z.coerce.boolean().optional(),
+  sort: z.enum(["rating", "price_asc", "price_desc", "fastest"]).catch("rating"),
+  distinct: z.coerce.boolean().optional(),
+  limit: z.coerce.number().int().min(1).max(60).catch(24),
+});
+export type BrowseFilters = z.infer<typeof BrowseInput>;
 export type AddToCart = z.infer<typeof AddToCartInput>;
 export type SimilarFilters = z.infer<typeof SimilarInput>;

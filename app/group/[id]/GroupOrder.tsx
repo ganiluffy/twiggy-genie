@@ -54,7 +54,7 @@ export default function GroupOrder({ params }: { params: Promise<{ id: string }>
 
   if (ended) {
     return (
-      <main className="mx-auto grid w-full max-w-md gap-4 px-4 py-16 text-center">
+      <main className="mx-auto grid w-full grid-cols-1 max-w-md gap-4 px-4 py-16 text-center">
         <h1 className="font-display text-2xl font-bold">Group order closed</h1>
         <p className="text-dust">{ended}</p>
         <Link href="/" className="text-haldi underline">Go to Twiggy</Link>
@@ -66,7 +66,7 @@ export default function GroupOrder({ params }: { params: Promise<{ id: string }>
   const r = group.restaurant;
   const rules = [DIET[group.rules.diet], ...group.rules.avoid_allergens.map((a) => `no ${a}`)].filter(Boolean).join(", ");
   return (
-    <main className="mx-auto grid w-full max-w-2xl gap-6 px-4 py-8">
+    <main className="mx-auto grid w-full grid-cols-1 max-w-2xl gap-6 px-4 py-8">
       <header className="grid gap-1">
         <p className="text-sm text-haldi">Group order</p>
         <h1 className="font-display text-3xl font-bold">{group.host} is ordering from {r.name}</h1>

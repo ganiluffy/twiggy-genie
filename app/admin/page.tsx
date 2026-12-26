@@ -55,7 +55,7 @@ export default function AdminPage() {
     (!q || [o.order_id, o.customer, o.contact ?? "", o.restaurant_name].some((v) => v.toLowerCase().includes(q))));
 
   return (
-    <main className="mx-auto grid w-full max-w-6xl gap-6 px-4 py-8">
+    <main className="mx-auto grid w-full grid-cols-1 max-w-6xl gap-6 px-4 py-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-3xl font-bold">Twiggy admin</h1>
         <button onClick={() => apiFetch("/api/admin/logout", { method: "POST" }).finally(() => router.replace("/admin/login"))}

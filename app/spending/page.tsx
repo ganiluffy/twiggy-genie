@@ -36,8 +36,8 @@ function Bars({ data, guide, guideLabel }: { data: { label: string; total: numbe
       <div className="flex h-40 items-end gap-2 border-b border-steam" role="list">
         {data.map((d, i) => (
           <div key={d.label} role="listitem" tabIndex={0} aria-label={`${d.label}: ${rupees(d.total)}, ${d.orders} orders`}
-            className="group relative flex h-full flex-1 flex-col justify-end outline-none">
-            <span className={`pointer-events-none mx-auto mb-1 w-max rounded-lg px-1.5 py-0.5 text-[11px] ${i === data.length - 1 ? "text-rice" : "bg-rice text-tawa opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"}`}>
+            className="group relative flex h-full min-w-0 flex-1 flex-col justify-end outline-none">
+            <span className={`pointer-events-none mb-1 w-max rounded-lg ${i === data.length - 1 ? "ml-auto" : "mx-auto"} px-1.5 py-0.5 text-[11px] ${i === data.length - 1 ? "text-rice" : "bg-rice text-tawa opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"}`}>
               {rupees(d.total)}
             </span>
             <div className={`rounded-t-[4px] ${i === data.length - 1 ? "bg-haldi" : "bg-haldi/45"} group-hover:bg-haldi group-focus-visible:ring-2 group-focus-visible:ring-rice`}
@@ -100,14 +100,14 @@ export default function SpendingPage() {
   const change = s.this_week - s.last_week;
 
   return (
-    <main className="mx-auto grid w-full max-w-3xl gap-6 px-4 py-8">
-      <div className="flex items-center justify-between">
+    <main className="mx-auto grid w-full grid-cols-1 max-w-3xl gap-6 px-4 py-8">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h1 className="font-display text-3xl font-bold">Spending</h1>
         <Link href="/chat" className="text-sm text-haldi underline">Back to Genie</Link>
       </div>
 
       {/* The month against the budget: the one number that matters most here. */}
-      <section className="grid gap-4 rounded-3xl border border-steam bg-kadai p-5">
+      <section className="grid grid-cols-1 gap-4 rounded-3xl border border-steam bg-kadai p-5">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
             <p className="text-sm text-dust">This month</p>
@@ -151,13 +151,13 @@ export default function SpendingPage() {
         <Tile label="Average order" value={s.orders_this_month ? rupees(s.avg_order_this_month) : "—"} />
       </section>
 
-      <section className="grid gap-8 rounded-3xl border border-steam bg-kadai p-5 sm:grid-cols-2">
-        <div className="grid gap-4">
+      <section className="grid grid-cols-1 gap-8 rounded-3xl border border-steam bg-kadai p-5 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4">
           <h2 className="font-display text-lg font-semibold">Last 8 weeks <span className="text-xs font-normal text-dust">(from Monday)</span></h2>
           <Bars data={s.weeks.map((w) => ({ label: weekLabel(w.start), total: w.total, orders: w.orders }))}
             guide={s.budget?.weekly_guide} guideLabel="weekly guide" />
         </div>
-        <div className="grid gap-4">
+        <div className="grid grid-cols-1 gap-4">
           <h2 className="font-display text-lg font-semibold">Last 6 months</h2>
           <Bars data={s.months.map((m) => ({ label: monthLabel(m.month), total: m.total, orders: m.orders }))}
             guide={s.budget?.monthly} guideLabel="monthly budget" />
@@ -173,11 +173,11 @@ export default function SpendingPage() {
         )}
       </section>
 
-      <div className="grid gap-6 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
         <section className="grid content-start gap-3">
           <h2 className="font-display text-lg font-semibold">Cheaper swaps</h2>
           {s.cheaper_swaps.length ? s.cheaper_swaps.map((c) => (
-            <div key={c.usual.name + c.swap.name} className="grid gap-1 rounded-2xl border border-steam bg-kadai p-4 text-sm">
+            <div key={c.usual.name + c.swap.name} className="grid grid-cols-1 gap-1 rounded-2xl border border-steam bg-kadai p-4 text-sm">
               <p className="text-dust">Instead of <span className="text-rice">{c.usual.name}</span> ({rupees(c.usual.price)}, ordered {c.usual.times_ordered}×)</p>
               <p>try <span className="font-semibold">{c.swap.name}</span> from {c.swap.restaurant_name} at {rupees(c.swap.price)}</p>
               <p className="font-semibold text-mint">Save {rupees(c.saving_per_order)} each time</p>
@@ -187,9 +187,9 @@ export default function SpendingPage() {
         <section className="grid content-start gap-3">
           <h2 className="font-display text-lg font-semibold">Where it went this month</h2>
           {s.top_restaurants.length ? (
-            <ul className="grid gap-2 text-sm">
+            <ul className="grid grid-cols-1 gap-2 text-sm">
               {s.top_restaurants.map((r) => (
-                <li key={r.name} className="grid gap-1">
+                <li key={r.name} className="grid grid-cols-1 gap-1">
                   <div className="flex justify-between"><span>{r.name}</span><span className="font-mono">{rupees(r.total)}</span></div>
                   <div className="h-1.5 rounded-full bg-steam"><div className="h-full rounded-full bg-haldi/70" style={{ width: `${(r.total / s.top_restaurants[0].total) * 100}%` }} /></div>
                 </li>

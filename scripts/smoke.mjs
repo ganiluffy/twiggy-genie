@@ -271,6 +271,21 @@ console.log("Live location and delivery map");
   check("no rider position before the food leaves", tracked.data.rider === null);
 }
 
+console.log("Website: Explore and home dishes");
+{
+  const pub = await (await rest("/api/dishes?city=Mumbai&limit=5")).json();
+  check("visitors can browse a city's dishes without logging in", pub.city === "Mumbai" && !pub.personalised && pub.dishes.length === 5);
+  const u = await evalToken({ diet: "veg", allergens: ["peanut"], city: "Bengaluru", budget: 500 });
+  const mine = await (await rest("/api/dishes?city=Mumbai&limit=60", { headers: { authorization: `Bearer ${u}` } })).json();
+  check("logged in, Explore uses my city, not the one asked for", mine.city === "Bengaluru" && mine.personalised);
+  check("logged in, Explore hides dishes I can't eat", mine.dishes.every((d) => d.veg_type === "veg" && !d.allergens.includes("peanut")));
+  const cheap = await (await rest("/api/dishes?sort=price_asc&cuisine=Desserts&veg_only=1&limit=10")).json();
+  check("filters and price sort work", cheap.dishes.every((d, i, a) => d.cuisine === "Desserts" && d.veg_type === "veg" && (i === 0 || a[i - 1].price <= d.price)));
+  const pop = await (await rest("/api/dishes?distinct=1&limit=8")).json();
+  const base = pop.dishes.map((d) => d.name.replace(/(\s*\([^)]*\))+\s*$/, ""));
+  check("popular dishes show one card per dish", new Set(base).size === base.length);
+}
+
 console.log("OAuth (claude.ai / ChatGPT connectors)");
 {
   const unauth = await fetch(`${BASE}/mcp`, { method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) });

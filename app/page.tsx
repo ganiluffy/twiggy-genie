@@ -1,116 +1,127 @@
 import Link from "next/link";
-import { DishArt, Spice, VegMark } from "@/components/Food";
-import { FoodChips } from "@/components/FoodChips";
+import { DishShelf } from "@/components/DishShelf";
 import { Logo } from "@/components/SiteHeader";
-import { ThemeToggle } from "@/components/ThemeToggle";
+import { CATEGORIES, HERO_PHOTOS } from "@/lib/categories";
 
 // An order is a real sequence, so these steps are numbered.
 const STEPS = [
   { title: "Say what you want", body: "Type, speak or send a food photo, in English or Hinglish. \"Something spicy under ₹300\" is enough." },
-  { title: "Genie picks what you can eat", body: "Dishes that break your diet or contain your allergens are filtered out in code, before Genie sees them." },
-  { title: "You check the bill", body: "Nothing is ordered until you say yes. Above ₹2,000, or past your budget, Genie asks twice." },
-  { title: "Track it live", body: "Placed, accepted, cooking, on the way, delivered: the status updates in the chat by itself." },
+  { title: "Only food you can eat", body: "Dishes that break your diet or contain your allergens are filtered out in code, before anyone sees them." },
+  { title: "You check the bill", body: "Address, payment and total, on one card. Nothing is ordered until you say yes." },
+  { title: "Track it live", body: "Watch the rider on the map, from the kitchen to your door." },
 ];
 
-const EXTRAS = [
-  { title: "Your usual", body: "Genie remembers what you order and offers it again, re-checked against your current allergies.", href: "/chat" },
-  { title: "Order together", body: "Share a link; friends add dishes to your cart, and your diet rules still apply.", href: "/chat" },
-  { title: "Know your spending", body: "Weekly and monthly totals, a monthly budget, and cheaper swaps for what you order most.", href: "/spending" },
-];
+function Photo({ src, className }: { src: string; className: string }) {
+  // eslint-disable-next-line @next/next/no-img-element -- remote Wikimedia thumbnails, already sized
+  return <img src={src} alt="" decoding="async" className={`object-cover shadow-[var(--shadow-lift)] ${className}`} />;
+}
 
 export default function Home() {
   return (
     <>
-      <main className="mx-auto grid min-h-dvh w-full max-w-6xl content-center gap-12 px-5 py-12 md:min-h-[calc(100dvh-4rem)] md:grid-cols-[1.1fr_1fr] md:items-center md:px-6">
-        <section className="grid gap-6">
-          <div className="flex items-center justify-between gap-3 md:hidden">
-            <p className="font-display text-lg font-bold text-haldi">Twiggy</p>
-            <ThemeToggle className="rounded-full border border-steam px-3 py-1 text-xs text-dust hover:text-rice" />
-          </div>
-          <h1 className="font-display text-5xl font-extrabold leading-[0.95] tracking-tight sm:text-7xl">
-            Say what you&apos;re craving.<br /><span className="text-haldi">Genie</span> orders it.
-          </h1>
-          <p className="max-w-md text-dust">
-            Type or speak, in English or Hinglish. Genie finds food that fits your diet, allergies and budget, shows you the bill, and orders only when you say yes.
-          </p>
-          <div className="flex flex-wrap gap-3">
-            <Link href="/chat" className="rounded-full bg-haldi px-6 py-3 font-semibold text-ink hover:brightness-110">Start ordering</Link>
-            <Link href="/login" className="rounded-full border border-steam px-6 py-3 font-semibold hover:border-haldi">Log in or sign up</Link>
-          </div>
-          <div className="grid gap-3">
-            <p className="text-xs text-dust">Or tap a craving · 120 restaurants · 3,000 dishes · 6 cities</p>
-            <FoodChips />
-          </div>
-        </section>
-
-        {/* What a real exchange looks like */}
-        <section aria-label="Example conversation" className="grid gap-3 rounded-[2rem] border border-steam bg-kadai/60 p-4 sm:p-5">
-          <p className="rise ml-auto max-w-[85%] rounded-3xl rounded-br-lg bg-steam px-4 py-2.5 text-sm">something spicy under ₹350, no peanuts, I&apos;m veg</p>
-          <p className="rise text-xs text-dust" style={{ animationDelay: "250ms" }}><span className="text-mint">✓</span> 14 dishes you can eat · 3 restaurants</p>
-          <article className="rise grid grid-cols-[7rem_1fr] items-center gap-3 rounded-3xl bg-kadai p-2" style={{ animationDelay: "450ms" }}>
-            <DishArt name="Chilli Paneer (Regular)" cuisine="Chinese" />
-            <div className="grid gap-1 pr-2">
-              <h2 className="font-display font-semibold leading-tight">Chilli Paneer (Regular)</h2>
-              <p className="text-xs text-dust">Royal Co 19 · ★ 4.4</p>
-              <p className="flex items-center gap-2 text-xs text-dust"><VegMark type="veg" /><Spice level={4} />· 24 min</p>
-              <p className="font-mono text-sm">₹343</p>
+      {/* Hero */}
+      <section className="backdrop relative overflow-hidden">
+        <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-10 px-4 pb-14 pt-8 md:grid-cols-[1.05fr_1fr] md:px-6 md:pb-20 md:pt-14 lg:gap-16">
+          <div className="grid grid-cols-1 gap-6">
+            <p className="w-fit rounded-full border border-steam bg-kadai px-3 py-1 text-xs font-semibold text-mint">● Delivering across 6 Indian cities</p>
+            <h1 className="font-display text-[clamp(2.6rem,7vw,5rem)] font-extrabold leading-[0.95] tracking-tight">
+              Cravings?<br />We&apos;ve got you <span className="relative whitespace-nowrap text-haldi">covered.
+                <svg aria-hidden viewBox="0 0 200 12" className="absolute -bottom-2 left-0 w-full text-haldi/40"><path d="M2 9c50-6 140-8 196-3" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" /></svg>
+              </span>
+            </h1>
+            <p className="max-w-md text-lg text-dust">Discover delicious food, explore your favourites, and get every bite delivered. Or just tell Genie what you feel like.</p>
+            <form action="/explore" role="search" className="card flex max-w-lg items-center gap-2 rounded-full p-1.5 pl-5">
+              <label htmlFor="hero-q" className="sr-only">Search for a dish or cuisine</label>
+              <svg viewBox="0 0 24 24" className="size-5 shrink-0 text-dust" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm9 2-4-4" strokeLinecap="round" /></svg>
+              <input id="hero-q" name="q" placeholder="Biryani, masala dosa, paneer…" className="w-0 min-w-0 flex-1 border-0! bg-transparent! px-0! py-2! text-base ring-0! focus:ring-0!" />
+              <button className="press rounded-full bg-haldi px-5 py-3 text-sm font-bold text-ink">Search</button>
+            </form>
+            <div className="flex flex-wrap gap-3">
+              <Link href="/explore" className="press rounded-full bg-mint px-6 py-3 font-semibold text-white">Explore food</Link>
+              <Link href="/chat" className="press rounded-full border border-steam bg-kadai px-6 py-3 font-semibold hover:border-haldi">✦ Ask Genie</Link>
             </div>
-          </article>
-          <p className="rise text-sm" style={{ animationDelay: "650ms" }}>
-            <span className="text-mint">✓ veg ✓ no peanuts ✓ ₹343 ✓ 24 min.</span> Shall I place it?
-          </p>
-        </section>
-      </main>
+            <p className="text-sm text-dust"><b className="text-rice">120</b> restaurants · <b className="text-rice">3,000</b> dishes · checked for your diet and allergies</p>
+          </div>
 
-      <section aria-labelledby="how" className="border-t border-steam">
-        <div className="mx-auto grid max-w-6xl gap-8 px-5 py-16 md:px-6">
-          <h2 id="how" className="font-display text-3xl font-bold tracking-tight">How an order goes</h2>
-          <ol className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          {/* A thali-style arrangement: one big plate, three small bowls around it */}
+          <div aria-hidden className="relative mx-auto aspect-square w-full max-w-[30rem]">
+            <div className="absolute inset-[8%] rounded-full bg-haldi/10" />
+            <Photo src={HERO_PHOTOS.main} className="absolute inset-[14%] size-[72%] rounded-full border-8 border-kadai" />
+            <Photo src={HERO_PHOTOS.a} className="absolute right-[2%] top-[4%] size-[30%] rounded-full border-4 border-kadai" />
+            <Photo src={HERO_PHOTOS.b} className="absolute bottom-[6%] right-[6%] size-[24%] rounded-full border-4 border-kadai" />
+            <Photo src={HERO_PHOTOS.c} className="absolute bottom-[14%] left-0 size-[22%] rounded-full border-4 border-kadai" />
+            <div className="card absolute left-[2%] top-[12%] rounded-2xl px-3 py-2 text-xs">
+              <p className="font-semibold">Veg Thali</p>
+              <p className="text-mint">✓ veg ✓ no peanuts</p>
+            </div>
+            <div className="card absolute bottom-[2%] left-[34%] flex items-center gap-2 rounded-2xl px-3 py-2 text-xs">
+              <span className="text-lg">🛵</span><span><b>Rider on the way</b><br /><span className="text-dust">live on the map</span></span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <main className="mx-auto grid w-full grid-cols-1 max-w-7xl gap-16 px-4 py-14 md:px-6 md:py-20">
+        {/* Categories: the dataset's real cuisines */}
+        <section aria-labelledby="cats" className="grid grid-cols-1 gap-5">
+          <h2 id="cats" className="font-display text-2xl font-bold tracking-tight md:text-3xl">What are you craving?</h2>
+          <ul className="no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-4 sm:gap-4 sm:overflow-visible sm:px-0 lg:grid-cols-8">
+            {CATEGORIES.map((c) => (
+              <li key={c.cuisine} className="w-28 shrink-0 snap-start sm:w-auto">
+                <Link href={`/explore?cuisine=${encodeURIComponent(c.cuisine)}`} className="group grid justify-items-center gap-2 text-center">
+                  <span className="lift block aspect-square w-full overflow-hidden rounded-full border-4 border-kadai shadow-[var(--shadow)]">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={c.photo} alt="" loading="lazy" className="size-full object-cover transition-transform duration-500 group-hover:scale-110" />
+                  </span>
+                  <span className="text-sm font-semibold group-hover:text-haldi">{c.label}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <DishShelf title="Popular right now" subtitle="Top-rated dishes, one of each" params="distinct=1&limit=8" moreHref="/explore" />
+
+        {/* Genie banner: a real feature, not an invented offer */}
+        <section className="relative grid overflow-hidden rounded-[2rem] bg-[#242424] p-7 text-white md:grid-cols-[1.2fr_1fr] md:items-center md:p-12">
+          <div aria-hidden className="absolute -right-16 -top-16 size-64 rounded-full bg-haldi/25 blur-2xl" />
+          <div className="relative grid gap-4">
+            <p className="text-sm font-semibold text-[#ff8a5c]">✦ Genie, your food assistant</p>
+            <h2 className="font-display text-3xl font-bold leading-tight md:text-4xl">Too hungry to scroll?<br />Just say what you want.</h2>
+            <p className="max-w-md text-white/70">&ldquo;Something spicy under ₹300, no peanuts&rdquo; is enough. Genie finds it, shows the bill, and orders only when you say yes. Works in Claude, ChatGPT and Cursor too.</p>
+            <div className="flex flex-wrap gap-3">
+              <Link href="/chat" className="press w-fit rounded-full bg-haldi px-6 py-3 font-bold text-ink">Ask Genie</Link>
+              <Link href="/profile#mcp" className="press w-fit rounded-full border border-white/25 px-6 py-3 font-semibold hover:border-white/60">Connect your AI assistant</Link>
+            </div>
+          </div>
+          <div aria-label="Example conversation" className="relative mt-8 grid gap-2 text-sm md:mt-0">
+            <p className="ml-auto max-w-[85%] rounded-3xl rounded-br-md bg-white/10 px-4 py-2.5">a dosa, I&apos;m veg, under ₹300</p>
+            <p className="max-w-[90%] rounded-3xl rounded-bl-md bg-white px-4 py-2.5 text-[#242424]"><span className="font-semibold text-[#245c43]">✓ veg ✓ under ₹300 ✓ 24 min.</span> Delivering to your home, paying cash on delivery. Shall I place it?</p>
+            <p className="ml-auto rounded-3xl rounded-br-md bg-haldi px-4 py-2.5 font-semibold text-ink">Yes</p>
+          </div>
+        </section>
+
+        <DishShelf title="Ready fastest" subtitle="Shortest cooking time" params="sort=fastest&distinct=1&limit=10" layout="row" moreHref="/explore?sort=fastest" />
+
+        <section aria-labelledby="how" className="grid gap-8">
+          <h2 id="how" className="font-display text-2xl font-bold tracking-tight md:text-3xl">How an order goes</h2>
+          <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {STEPS.map((s, i) => (
-              <li key={s.title} className="grid content-start gap-2">
-                <span className="font-mono text-sm text-haldi">{i + 1}</span>
+              <li key={s.title} className="card grid content-start gap-2 rounded-3xl p-5">
+                <span className="grid size-9 place-items-center rounded-full bg-haldi/12 font-display font-bold text-haldi">{i + 1}</span>
                 <h3 className="font-display text-lg font-semibold leading-tight">{s.title}</h3>
                 <p className="text-sm text-dust">{s.body}</p>
               </li>
             ))}
           </ol>
-        </div>
-      </section>
+        </section>
+      </main>
 
-      <section aria-labelledby="mcp" className="border-t border-steam bg-kadai/50">
-        <div className="mx-auto grid max-w-6xl gap-8 px-5 py-16 md:grid-cols-[1fr_1.1fr] md:items-center md:px-6">
-          <div className="grid gap-4">
-            <h2 id="mcp" className="font-display text-3xl font-bold tracking-tight">Order from your own AI assistant</h2>
-            <p className="text-dust">Twiggy is an MCP server. Connect Claude Desktop, Cursor or any MCP client, and it can search, fill your cart and order, with the same safety rules as Genie: your diet, your allergies, and nothing ordered without a confirmed bill.</p>
-            <Link href="/profile#mcp" className="w-fit rounded-full border border-haldi px-5 py-2 text-sm font-semibold text-haldi hover:bg-haldi/10">Get your connection token</Link>
-          </div>
-          <pre className="overflow-x-auto rounded-2xl border border-steam bg-tawa p-4 font-mono text-xs leading-relaxed text-dust">
-{`MCP endpoint   /mcp
-Transport      Streamable HTTP
-Auth           Authorization: Bearer <your token>
-
-Tools          search_restaurants   get_menu
-               add_to_cart          view_cart
-               preview_order        place_order
-               track_order          cancel_order  …`}
-          </pre>
-        </div>
-      </section>
-
-      <section aria-label="More from Genie" className="border-t border-steam">
-        <div className="mx-auto grid max-w-6xl gap-4 px-5 py-16 sm:grid-cols-3 md:px-6">
-          {EXTRAS.map((e) => (
-            <Link key={e.title} href={e.href} className="grid content-start gap-2 rounded-3xl border border-steam bg-kadai p-5 hover:border-haldi">
-              <h3 className="font-display text-lg font-semibold">{e.title}</h3>
-              <p className="text-sm text-dust">{e.body}</p>
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      <footer className="border-t border-steam">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-5 py-8 text-sm text-dust md:px-6">
+      <footer className="border-t border-steam bg-kadai">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-8 text-sm text-dust md:px-6">
           <span className="flex items-center gap-2 font-display font-bold text-rice"><Logo className="size-5" />Twiggy</span>
+          <Link href="/explore" className="hover:text-rice">Explore</Link>
+          <Link href="/profile#mcp" className="hover:text-rice">Connect MCP</Link>
           {/* Wikimedia photos are CC BY / BY-SA: the licence requires credit, so one small link stays. */}
           <Link href="/credits" className="text-xs hover:text-rice">Photos: Wikimedia Commons</Link>
           <Link href="/admin/login" className="hover:text-rice">Staff login</Link>
