@@ -83,7 +83,7 @@ export default function LoginPage() {
                 </label>
                 {sent.demo_code && (
                   <p className="rounded-xl border border-haldi/40 bg-haldi/10 p-3 text-xs text-haldi">
-                    Demo mode, no SMS service connected: your code is <b className="font-mono text-sm">{sent.demo_code}</b>
+                    Demo mode, no SMS sent to this number: your code is <b className="font-mono text-sm">{sent.demo_code}</b>
                   </p>
                 )}
                 <button type="button" onClick={sendCode} disabled={busy} className="w-fit text-xs text-dust underline">Send a new code</button>

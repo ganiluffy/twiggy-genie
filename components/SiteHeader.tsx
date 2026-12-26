@@ -47,7 +47,7 @@ export function SiteHeader() {
               </Link>
             );
           })}
-          <Link href="/profile#mcp" className="rounded-full px-3 py-1.5 text-dust hover:text-rice">Use in Claude</Link>
+          <Link href="/profile#mcp" className="rounded-full px-3 py-1.5 text-dust hover:text-rice">Connect MCP</Link>
         </div>
         <ThemeToggle className="rounded-full px-3 py-1.5 text-sm text-dust hover:text-rice" />
         {name === null && <Link href="/login" className="rounded-full bg-haldi px-4 py-1.5 text-sm font-semibold text-ink hover:brightness-110">Log in</Link>}

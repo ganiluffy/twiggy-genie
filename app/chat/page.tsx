@@ -425,7 +425,7 @@ export default function ChatPage() {
                 <Link href="/orders" className="rounded-xl p-2 hover:bg-steam">Your orders</Link>
                 <Link href="/spending" className="rounded-xl p-2 hover:bg-steam">Spending and budget</Link>
                 <Link href="/profile" className="rounded-xl p-2 hover:bg-steam">Profile, diet and allergies</Link>
-                <Link href="/profile#mcp" className="rounded-xl p-2 hover:bg-steam">Use Twiggy in Claude or Cursor</Link>
+                <Link href="/profile#mcp" className="rounded-xl p-2 hover:bg-steam">Connect MCP (Claude, Cursor…)</Link>
                 <ThemeToggle className="rounded-xl p-2 text-left hover:bg-steam" />
                 <label className="grid gap-1 p-2 text-sm text-dust">
                   Voice language
