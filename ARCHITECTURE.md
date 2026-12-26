@@ -5,7 +5,7 @@ One Next.js app (TypeScript) deployed on Vercel, with Postgres on Neon. It holds
 ```
 Claude Desktop / Cursor / graders ──┐  Bearer token (pasted, or from OAuth for claude.ai / ChatGPT)
                                      ├──► /mcp  (app/mcp/route.ts, lib/mcp-tools.ts)
-Genie web chat ── /api/chat ─────────┘        │   13 typed tools
+Genie web chat ── /api/chat ─────────┘        │   14 typed tools
    (lib/genie.ts: Gemini + AI SDK MCP client)  ▼
                                      lib/commerce.ts  ── search, menu, cart, preview, order, track, cancel
 Browser / curl ── /api/* REST ──────►       │
