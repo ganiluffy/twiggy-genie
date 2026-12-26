@@ -76,6 +76,9 @@ CREATE INDEX IF NOT EXISTS orders_user_idx ON orders (user_id, placed_at DESC);
 ALTER TABLE previews ADD COLUMN IF NOT EXISTS deliver_to text;
 ALTER TABLE previews ADD COLUMN IF NOT EXISTS payment_method text NOT NULL DEFAULT 'cash';
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_method text NOT NULL DEFAULT 'cash';
+-- Tip for the rider, chosen by the user on the bill. total stays the food total, so budgets and spending don't count tips.
+ALTER TABLE previews ADD COLUMN IF NOT EXISTS tip int NOT NULL DEFAULT 0 CHECK (tip BETWEEN 0 AND 500);
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS tip int NOT NULL DEFAULT 0 CHECK (tip BETWEEN 0 AND 500);
 -- Where the order goes (for the live rider map); null on orders placed before this existed.
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS lat double precision;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS lng double precision;

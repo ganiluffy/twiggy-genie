@@ -86,6 +86,26 @@ export const HIGH_VALUE_LIMIT = 2000;
 
 // Why an order needs a second, explicit yes before it can be placed.
 // month: what the user already spent this month and their monthly budget (if they set one).
+// The itemised bill as plain text, so Claude, ChatGPT, Genie and the website all show the same one.
+export function billText(b: {
+  restaurant: string; items: { name: string; qty: number; price: number }[]; total: number; tip: number;
+  deliver_to: string; payment: string; order?: { id: string; placed_at: string }; eta_minutes?: number | null;
+}): string {
+  const rs = (n: number) => `₹${n.toLocaleString("en-IN")}`;
+  return [
+    b.order ? "TWIGGY BILL" : "TWIGGY BILL (not ordered yet)",
+    b.restaurant,
+    b.order && `Order ${b.order.id}, ${new Date(b.order.placed_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}`,
+    ...b.items.map((i) => `${i.qty} × ${i.name} @ ${rs(i.price)} = ${rs(i.qty * i.price)}`),
+    `Food total: ${rs(b.total)} (no delivery fee or tax)`,
+    `Rider tip: ${b.tip ? rs(b.tip) : "none"}`,
+    `TO PAY: ${rs(b.total + b.tip)}`,
+    `Payment: ${b.payment}`,
+    `Deliver to: ${b.deliver_to}`,
+    b.eta_minutes != null && `Arrives in about ${b.eta_minutes} min`,
+  ].filter(Boolean).join("\n");
+}
+
 export function extraConfirmationReasons(total: number, budget: number, month?: { spent: number; budget: number | null }): string[] {
   const reasons: string[] = [];
   if (total > HIGH_VALUE_LIMIT) reasons.push(`total ₹${total} is above ₹${HIGH_VALUE_LIMIT}`);

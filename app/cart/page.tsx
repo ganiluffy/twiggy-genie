@@ -108,7 +108,7 @@ function Summary({ cart, count, hideButton }: { cart: Cart; count: number; hideB
       </dl>
       {cart.total > cart.budget && <p className="rounded-2xl bg-haldi/10 p-3 text-xs">Above your usual budget of {rupees(cart.budget)}. You&apos;ll be asked to confirm twice.</p>}
       {cart.warnings.filter((w) => !/budget|₹/.test(w)).map((w) => <p key={w} className="rounded-2xl bg-chilli/10 p-3 text-xs text-chilli">{w}</p>)}
-      <p className="text-xs text-dust">Pay on delivery: cash, UPI or card. You choose it and confirm your address on the bill.</p>
+      <p className="text-xs text-dust">Pay on delivery: cash, UPI or card. On the bill you choose that, add a tip if you like, and confirm your address.</p>
       {!hideButton && <Link href="/chat?checkout=1" className="press rounded-full bg-haldi py-3.5 text-center font-bold text-ink">Checkout · {rupees(cart.total)}</Link>}
     </>
   );

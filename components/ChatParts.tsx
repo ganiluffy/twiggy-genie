@@ -1,6 +1,6 @@
 "use client";
 import dynamic from "next/dynamic";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DishArt, Spice, VegMark } from "./Food";
 import { apiFetch } from "@/lib/client";
 import { distanceKm, riderPosition } from "@/lib/rules";
@@ -10,13 +10,14 @@ const TrackMap = dynamic(() => import("./TrackMap"), { ssr: false }); // Leaflet
 // A tool call as it appears in a chat message (MCP tools arrive as "dynamic-tool" parts).
 export type ToolPart = { type: string; toolName?: string; state?: string; input?: unknown; output?: unknown; errorText?: string };
 
+type Pay = "cash" | "upi" | "card";
 type Item = { dish_id: string; name: string; qty: number; price: number; line_total?: number };
 type Preview = {
   restaurant: { name: string } | null; items: Item[]; total: number; budget: number; eta_minutes: number | null; deliver_to: string;
-  payment_method?: "cash" | "upi" | "card"; payment_label?: string;
+  payment_method?: Pay; payment_label?: string; tip?: number; amount_to_pay?: number;
   warnings: string[]; needs_extra_confirmation: boolean; extra_confirmation_reasons: string[];
 };
-export type Order = { order_id: string; status: string; restaurant_name: string; items: Item[]; total: number; estimated_delivery_at: string; can_cancel: boolean; placed_at?: string; eta_minutes?: number; deliver_to?: string; payment_label?: string;
+export type Order = { order_id: string; status: string; restaurant_name: string; items: Item[]; total: number; estimated_delivery_at: string; can_cancel: boolean; placed_at?: string; eta_minutes?: number; deliver_to?: string; payment_label?: string; tip?: number; amount_to_pay?: number; bill?: string;
   timeline?: { status: string; at: string }[]; route?: { restaurant: { lat: number; lng: number }; deliver_to: { lat: number; lng: number } } | null };
 export type Dish = { id: string; name: string; veg_type: string; spice_level: number; price: number; rating: number; eta_minutes: number; allergens: string[] };
 export type Restaurant = {
@@ -55,7 +56,7 @@ function summary(name: string, data: Record<string, unknown>): string {
   }
   if (name === "get_menu") return `Menu of ${(data.restaurant as { name?: string })?.name ?? ""}`;
   if (name === "add_to_cart" || name === "update_cart_item" || name === "view_cart") return `Cart ₹${data.total}`;
-  if (name === "preview_order") return `Bill ready · ₹${data.total}`;
+  if (name === "preview_order") return `Bill ready · ₹${data.amount_to_pay ?? data.total}`;
   if (name === "place_order" || name === "track_order" || name === "cancel_order") return `${data.order_id} · ${String(data.status).replaceAll("_", " ").toLowerCase()}`;
   return LABELS[name] ?? name;
 }
@@ -185,10 +186,23 @@ export function UsualCard({ data, busy, onOrder }: { data: { usual: Usual[] }; b
 
 // preview_order -> the bill. Only the newest bill gets buttons; ordering still needs the user's yes.
 const PAY = [["cash", "💵 Cash"], ["upi", "📱 UPI"], ["card", "💳 Card"]] as const;
+const TIPS = [0, 20, 30, 50];
+const billRequest = (pay: Pay, tip: number) => `Pay by ${pay === "upi" ? "UPI" : pay} on delivery, ${tip ? `₹${tip} tip` : "no tip"}. Show me the bill again.`;
 
-// Where it goes and how it's paid are part of the bill. Changing either asks Genie for a new bill (a new confirmation id),
-// and place_order refuses an old id if the address changed after it.
-function CheckoutDetails({ data, active, onAsk }: { data: Preview; active: boolean; onAsk: (text: string) => void }) {
+function Choice({ on, disabled, onClick, children }: { on: boolean; disabled: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button disabled={disabled} aria-pressed={on} onClick={onClick}
+      className={`rounded-full px-2.5 py-1 font-medium ${on ? "bg-ink text-paper" : "border border-ink/25 hover:bg-ink/5 disabled:opacity-50"}`}>
+      {children}
+    </button>
+  );
+}
+
+// Where it goes, how it's paid and the tip are part of the bill. Changing any of them asks Genie for a new bill (a new
+// confirmation id), and place_order refuses an old id if the address changed after it.
+function CheckoutDetails({ data, active, onAsk, pay, setPay, tip, setTip }: {
+  data: Preview; active: boolean; onAsk: (text: string) => void; pay: Pay; setPay: (p: Pay) => void; tip: number; setTip: (t: number) => void;
+}) {
   const [editing, setEditing] = useState(false);
   const [address, setAddress] = useState(data.deliver_to.includes("(city centre)") ? "" : data.deliver_to.replace(/, [^,]+$/, ""));
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
@@ -207,7 +221,7 @@ function CheckoutDetails({ data, active, onAsk }: { data: Preview; active: boole
     try {
       await apiFetch("/api/profile", { method: "PUT", body: { address: address.trim(), ...coords } });
       setEditing(false);
-      onAsk(`I changed my delivery address to ${address.trim()}. Show me the bill again.`);
+      onAsk(`I changed my delivery address to ${address.trim()}. ${billRequest(pay, tip)}`);
     } catch (e) {
       setNote((e as Error).message);
     }
@@ -233,17 +247,12 @@ function CheckoutDetails({ data, active, onAsk }: { data: Preview; active: boole
       )}
       {note && <p className="text-ink/70">{note}</p>}
       <div className="flex flex-wrap items-center gap-2 border-t border-dashed border-ink/20 pt-2">
-        <span className="text-ink/50">Pay on delivery</span>
-        {PAY.map(([id, label]) => {
-          const on = (data.payment_method ?? "cash") === id;
-          return (
-            <button key={id} disabled={!active || on} aria-pressed={on}
-              onClick={() => onAsk(`Pay by ${id === "cash" ? "cash" : id === "upi" ? "UPI" : "card"} on delivery instead. Show me the bill again.`)}
-              className={`rounded-full px-2.5 py-1 font-medium ${on ? "bg-ink text-paper" : "border border-ink/25 hover:bg-ink/5 disabled:opacity-50"}`}>
-              {label}
-            </button>
-          );
-        })}
+        <span className="w-full text-ink/60">How will you pay on delivery?</span>
+        {PAY.map(([id, label]) => <Choice key={id} on={pay === id} disabled={!active} onClick={() => setPay(id)}>{label}</Choice>)}
+      </div>
+      <div className="flex flex-wrap items-center gap-2 border-t border-dashed border-ink/20 pt-2">
+        <span className="w-full text-ink/60">Add a tip for your rider?</span>
+        {[...new Set([...TIPS, data.tip ?? 0])].map((t) => <Choice key={t} on={tip === t} disabled={!active} onClick={() => setTip(t)}>{t ? rupees(t) : "No tip"}</Choice>)}
       </div>
       <p className="text-ink/50">No online payment: you pay the rider when the food arrives.</p>
     </div>
@@ -251,7 +260,12 @@ function CheckoutDetails({ data, active, onAsk }: { data: Preview; active: boole
 }
 
 export function ConfirmCard({ data, active, onYes, onChange, onAsk }: { data: Preview; active: boolean; onYes: () => void; onChange: () => void; onAsk: (text: string) => void }) {
-  const withinBudget = data.total <= data.budget;
+  const billPay = data.payment_method ?? "cash", billTip = data.tip ?? 0;
+  const [pay, setPay] = useState<Pay>(billPay);
+  const [tip, setTip] = useState(billTip);
+  const changed = pay !== billPay || tip !== billTip; // picked something this bill doesn't say: they need a new bill first
+  const toPay = data.total + tip;
+  const withinBudget = toPay <= data.budget;
   return (
     <section className={`rise relative max-w-md overflow-hidden rounded-3xl border border-ink/10 bg-paper p-5 text-ink shadow-[0_10px_30px_rgb(0_0_0/0.12)] ${active ? "" : "opacity-60"}`}>
       <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-ink/50">Your bill</p>
@@ -261,12 +275,14 @@ export function ConfirmCard({ data, active, onYes, onChange, onAsk }: { data: Pr
           <li key={i.dish_id} className="flex justify-between gap-3"><span>{i.qty} × {i.name}</span><span className="font-mono">{rupees(i.line_total ?? i.qty * i.price)}</span></li>
         ))}
       </ul>
+      <p className="flex justify-between text-sm"><span>Food total <span className="text-ink/50">(no delivery fee or tax)</span></span><span className="font-mono">{rupees(data.total)}</span></p>
+      {tip > 0 && <p className="flex justify-between text-sm"><span>Rider tip</span><span className="font-mono">{rupees(tip)}</span></p>}
       <div className="flex items-baseline justify-between">
-        <span className="text-sm">Total</span>
-        <span className="font-mono text-2xl font-bold">{rupees(data.total)}</span>
+        <span className="text-sm font-semibold">To pay</span>
+        <span className="font-mono text-2xl font-bold">{rupees(toPay)}</span>
       </div>
       <p className="mt-1 text-xs text-ink/60">Arrives in about {data.eta_minutes} min</p>
-      <CheckoutDetails key={data.deliver_to} data={data} active={active} onAsk={onAsk} />
+      <CheckoutDetails key={data.deliver_to} data={data} active={active} onAsk={onAsk} pay={pay} setPay={setPay} tip={tip} setTip={setTip} />
       <p className="mt-2 text-xs font-medium">
         <span className="text-[#2f7d4f]">✓ Checked for your diet and allergies</span>
         {withinBudget && <span className="text-[#2f7d4f]"> · ✓ Within your {rupees(data.budget)} budget</span>}
@@ -278,13 +294,34 @@ export function ConfirmCard({ data, active, onYes, onChange, onAsk }: { data: Pr
       )}
       {active && (
         <div className="mt-4 flex gap-2">
-          <button onClick={onYes} className="flex-1 rounded-full bg-ink py-2.5 text-sm font-semibold text-paper hover:bg-[#3a2f1c]">
-            Place order · <span className="font-mono">{rupees(data.total)}</span>
+          <button onClick={changed ? () => onAsk(billRequest(pay, tip)) : onYes} className="flex-1 rounded-full bg-ink py-2.5 text-sm font-semibold text-paper hover:bg-[#3a2f1c]">
+            {changed ? "Update bill" : "Place order"} · <span className="font-mono">{rupees(toPay)}</span>
           </button>
           <button onClick={onChange} className="rounded-full border border-ink/25 px-4 text-sm font-medium hover:bg-ink/5">Change</button>
         </div>
       )}
     </section>
+  );
+}
+
+// The order's bill, the same text every MCP client gets. "Print or save" opens the print window (Save as PDF works there).
+function BillButton({ order }: { order: Order }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => { if (open) ref.current?.showModal(); }, [open]);
+  return (
+    <>
+      <button onClick={() => setOpen(true)} className="linkpill w-fit">View bill</button>
+      {open && (
+        <dialog ref={ref} onClose={() => setOpen(false)} aria-label={`Bill for ${order.order_id}`} className="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-3xl border border-steam bg-kadai p-5 text-rice backdrop:bg-black/60">
+          <pre className="receipt whitespace-pre-wrap break-words bg-kadai font-mono text-sm leading-relaxed">{order.bill}</pre>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button onClick={() => window.print()} className="rounded-full bg-haldi px-4 py-2 text-sm font-semibold text-ink">Print or save as PDF</button>
+            <button onClick={() => ref.current?.close()} className="linkpill">Close</button>
+          </div>
+        </dialog>
+      )}
+    </>
   );
 }
 
@@ -343,10 +380,10 @@ export function OrderCard({ initial, children }: { initial: Order; children?: (o
             </>
           )}
           <p className="mt-1 text-xs text-dust">{order.restaurant_name} · <span className="font-mono">{order.order_id}</span></p>
-          {order.payment_label && <p className="text-xs text-dust">{order.payment_label}</p>}
+          {order.payment_label && <p className="text-xs text-dust">{order.payment_label}{order.tip ? ` · includes ${rupees(order.tip)} tip` : ""}</p>}
         </div>
         <span className="grid justify-items-end gap-1">
-          <span className="font-mono text-sm">{rupees(order.total)}</span>
+          <span className="font-mono text-sm">{rupees(order.amount_to_pay ?? order.total)}</span>
           {!done && <span className="rounded-full bg-mint/15 px-2.5 py-0.5 text-[11px] font-semibold text-mint">{STAGES[step]?.[2] ?? "Placed"}</span>}
         </span>
       </header>
@@ -367,6 +404,7 @@ export function OrderCard({ initial, children }: { initial: Order; children?: (o
           <p className="text-sm" aria-live="polite">{riderLine}</p>
         </div>
       )}
+      {order.bill && <BillButton order={order} />}
       {children?.(order)}
     </section>
   );

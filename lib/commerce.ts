@@ -1,10 +1,11 @@
 import { createHash, randomBytes } from "node:crypto";
+import type { z } from "zod";
 import { q } from "./db";
 import { AppError } from "./api";
 import { getUserById, type User } from "./auth";
-import { AddToCartInput, PAYMENT_METHODS, type AddToCart, type BrowseFilters, type SearchFilters, type SimilarFilters } from "./schemas";
+import { AddToCartInput, PAYMENT_METHODS, PreviewOrderInput, type AddToCart, type BrowseFilters, type SearchFilters, type SimilarFilters } from "./schemas";
 import {
-  canCancel, cleanDescription, dishSimilarity, dishViolations, distanceKm, extraConfirmationReasons, istMonthStart,
+  billText, canCancel, cleanDescription, dishSimilarity, dishViolations, distanceKm, extraConfirmationReasons, istMonthStart,
   normalizeAllergens, ORDER_STAGES, orderClock, strictestDiet, summarizeSpending, travelMinutes, type Diet,
   riderPosition, type StageAt,
 } from "./rules";
@@ -250,7 +251,10 @@ async function assertCanSell(user: User) {
   if (gone.length) throw new AppError(`${gone.map(soldOutMessage).join(", ")}. Change the cart first.`, 409);
 }
 
-export async function previewOrder(user: User, paymentMethod: keyof typeof PAYMENT_METHODS = "cash") {
+// The payment method and tip are part of the bill. Not said yet = cash and no tip, and ask_user tells the assistant to
+// ask, so a plain "yes" to the bill is always enough to order.
+export async function previewOrder(user: User, choice: z.infer<typeof PreviewOrderInput> = {}) {
+  const paymentMethod = choice.payment_method ?? "cash", tip = choice.tip ?? 0;
   const cart = await viewCart(user);
   if (!cart.restaurant) throw new AppError("Your cart is empty. Add dishes first.", 409);
   if (!cart.restaurant.is_open) throw new AppError(`${cart.restaurant.name} is closed and cannot take orders.`, 409);
@@ -260,12 +264,18 @@ export async function previewOrder(user: User, paymentMethod: keyof typeof PAYME
   const unsafe = cart.items.filter((i) => dishViolations(i, diet, avoid).length);
   if (unsafe.length) throw new AppError(`Remove these first, they break your diet or allergens: ${unsafe.map((i) => i.name).join(", ")}`, 422);
 
-  const reasons = await confirmReasons(user, cart.total);
+  const toPay = cart.total + tip;
+  const reasons = await confirmReasons(user, toPay);
+  const questions = [
+    choice.payment_method === undefined && "How would you like to pay on delivery: cash, UPI or card?",
+    choice.tip === undefined && "Would you like to add a tip for the rider (₹20, ₹30, ₹50 or none)?",
+  ].filter(Boolean).join(" ");
+  const asIs = `${paymentMethod === "upi" ? "UPI" : paymentMethod} and ${tip ? `a ₹${tip} tip` : "no tip"}`;
   const id = `cnf_${randomBytes(12).toString("base64url")}`;
   const [p] = await q<{ expires_at: Date }>(
-    `INSERT INTO previews (id, user_id, cart_hash, total, needs_extra_confirmation, expires_at, deliver_to, payment_method)
-     VALUES ($1, $2, $3, $4, $5, now() + make_interval(secs => $6), $7, $8) RETURNING expires_at`,
-    [id, user.id, cartHash(cart.items), cart.total, reasons.length > 0, PREVIEW_TTL_SECONDS, deliveryAddress(user), paymentMethod],
+    `INSERT INTO previews (id, user_id, cart_hash, total, needs_extra_confirmation, expires_at, deliver_to, payment_method, tip)
+     VALUES ($1, $2, $3, $4, $5, now() + make_interval(secs => $6), $7, $8, $9) RETURNING expires_at`,
+    [id, user.id, cartHash(cart.items), cart.total, reasons.length > 0, PREVIEW_TTL_SECONDS, deliveryAddress(user), paymentMethod, tip],
   );
   return {
     ...cart,
@@ -274,11 +284,18 @@ export async function previewOrder(user: User, paymentMethod: keyof typeof PAYME
     deliver_to: deliveryAddress(user),
     payment_method: paymentMethod,
     payment_label: PAYMENT_LABELS[paymentMethod],
+    tip,
+    amount_to_pay: toPay,
+    bill: billText({
+      restaurant: `${cart.restaurant.name}, ${cart.restaurant.city}`, items: cart.items, total: cart.total, tip,
+      deliver_to: deliveryAddress(user), payment: PAYMENT_LABELS[paymentMethod], eta_minutes: cart.eta_minutes,
+    }),
+    ask_user: questions ? `${questions} Or just say yes for ${asIs}.` : null,
     needs_extra_confirmation: reasons.length > 0,
     extra_confirmation_reasons: reasons,
-    next_step: reasons.length
-      ? "Show this preview and get an explicit yes, then confirm the amount a second time before place_order with extra_confirmation=true."
-      : "Show this preview to the user and wait for an explicit yes before calling place_order.",
+    next_step: `Show the bill to the user${questions ? ` and ask: "${questions}" If they pick something other than ${asIs}, call preview_order again with payment_method and tip and show the new bill. A plain yes means this bill as it is` : ""}. ${reasons.length
+      ? "Get an explicit yes, then confirm the amount a second time before place_order with extra_confirmation=true."
+      : "Wait for an explicit yes before calling place_order."}`,
   };
 }
 
@@ -287,8 +304,8 @@ function deliveryAddress(user: User): string {
 }
 
 export async function placeOrder(user: User, confirmationId: string, extraConfirmation: boolean) {
-  const [p] = await q<{ cart_hash: string; total: number; needs_extra_confirmation: boolean; used_at: Date | null; expired: boolean; deliver_to: string | null; payment_method: string }>(
-    "SELECT cart_hash, total, needs_extra_confirmation, used_at, expires_at < now() AS expired, deliver_to, payment_method FROM previews WHERE id = $1 AND user_id = $2",
+  const [p] = await q<{ cart_hash: string; total: number; needs_extra_confirmation: boolean; used_at: Date | null; expired: boolean; deliver_to: string | null; payment_method: string; tip: number }>(
+    "SELECT cart_hash, total, needs_extra_confirmation, used_at, expires_at < now() AS expired, deliver_to, payment_method, tip FROM previews WHERE id = $1 AND user_id = $2",
     [confirmationId, user.id],
   );
   if (!p) throw new AppError("Unknown confirmation_id. Call preview_order, show it to the user, and use the id it returns.", 403);
@@ -306,9 +323,9 @@ export async function placeOrder(user: User, confirmationId: string, extraConfir
     throw new AppError("The delivery address changed after the preview. Call preview_order again and re-confirm with the user.", 409);
   }
   if (p.needs_extra_confirmation && !extraConfirmation) {
-    const reasons = await confirmReasons(user, p.total);
+    const reasons = await confirmReasons(user, p.total + p.tip);
     throw new AppError(
-      `Needs a second confirmation (${reasons.join("; ")}). Ask the user to confirm ₹${p.total} explicitly, then call place_order again with extra_confirmation=true.`,
+      `Needs a second confirmation (${reasons.join("; ")}). Ask the user to confirm ₹${p.total + p.tip} explicitly, then call place_order again with extra_confirmation=true.`,
       428, { extra_confirmation_reasons: reasons },
     );
   }
@@ -330,14 +347,15 @@ export async function placeOrder(user: User, confirmationId: string, extraConfir
        UPDATE dishes d SET stock = d.stock - i.qty FROM jsonb_to_recordset($4::jsonb) AS i(dish_id text, qty int)
        WHERE d.id = i.dish_id AND d.stock IS NOT NULL
      )
-     INSERT INTO orders (id, user_id, restaurant_id, items, total, prep_minutes, travel_minutes, address, payment_method, lat, lng, stage_at)
-     VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7, $8, $9, $10, $11, $12::jsonb)`,
+     INSERT INTO orders (id, user_id, restaurant_id, items, total, prep_minutes, travel_minutes, address, payment_method, lat, lng, stage_at, tip)
+     VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13)`,
     [
       orderId, user.id, cart.restaurant.id,
       JSON.stringify(cart.items.map(({ dish_id, name, qty, price }) => ({ dish_id, name, qty, price }))),
       cart.total, Math.max(...rows.map((d) => d.prep_minutes)) + (r.delay_minutes ?? 0),
       travelFor(user, { ...r, delay_minutes: 0 }).minutes, deliveryAddress(user), p.payment_method, user.lat, user.lng,
       r.manual_orders ? "{}" : null, // manual: the order waits for staff to accept it
+      p.tip,
     ],
   ).catch((e: { code?: string }) => {
     if (e.code === "23514") throw new AppError("Someone just bought the last one of a dish in your cart. Check the cart and call preview_order again.", 409);
@@ -436,7 +454,7 @@ export async function groupAdd(groupId: string, name: string, dishId: string, qu
 export type OrderRow = {
   id: string; restaurant_id: string; restaurant_name: string; items: { dish_id: string; name: string; qty: number; price: number }[];
   total: number; prep_minutes: number; travel_minutes: number; address: string; payment_method: keyof typeof PAYMENT_METHODS; placed_at: Date; cancelled_at: Date | null;
-  lat: number | null; lng: number | null; restaurant_lat: number; restaurant_lng: number; stage_at: StageAt | null;
+  tip: number; paid_at: Date | null; lat: number | null; lng: number | null; restaurant_lat: number; restaurant_lng: number; stage_at: StageAt | null;
 };
 
 export function orderOut(o: OrderRow) {
@@ -451,6 +469,11 @@ export function orderOut(o: OrderRow) {
   const pos = home && status === "OUT_FOR_DELIVERY" ? riderPosition(shop, home, leaves, arrives, Date.now()) : null;
   return {
     order_id: o.id, status, restaurant_id: o.restaurant_id, restaurant_name: o.restaurant_name, items: o.items, total: o.total,
+    tip: o.tip, amount_to_pay: o.total + o.tip,
+    bill: billText({
+      restaurant: o.restaurant_name, items: o.items, total: o.total, tip: o.tip, deliver_to: o.address, order: { id: o.id, placed_at: new Date(placed).toISOString() },
+      payment: o.cancelled_at ? "cancelled, nothing to pay" : `${PAYMENT_LABELS[o.payment_method]}${o.paid_at ? ", paid" : ", pay the rider"}`,
+    }),
     deliver_to: o.address, payment_method: o.payment_method, payment_label: PAYMENT_LABELS[o.payment_method], placed_at: new Date(placed).toISOString(), eta_minutes: o.prep_minutes + o.travel_minutes,
     estimated_delivery_at: at(4), can_cancel: canCancel(status),
     timeline: ORDER_STAGES.map((s, i) => ({ status: s, at: at(i) })),

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   riderPosition, inCity, canMove, orderClock, ROLE_PERMISSIONS,
-  baseDishName, canCancel, cleanDescription, dietAllows, dishSimilarity, dishViolations, extraConfirmationReasons, normalizeAllergens, normalizePhone,
+  baseDishName, billText, canCancel, cleanDescription, dietAllows, dishSimilarity, dishViolations, extraConfirmationReasons, normalizeAllergens, normalizePhone,
   normalizeCity, normalizeDiet, orderStatus, strictestDiet, summarizeSpending,
 } from "./rules.ts";
 
@@ -142,4 +142,11 @@ test("rider waits at the restaurant, moves at a steady pace, then arrives", () =
   assert.deepEqual(riderPosition(shop, home, 1000, 2000, 9999), { ...home, progress: 1 });
   assert.equal(inCity("Bengaluru", 12.975, 77.606), true);
   assert.equal(inCity("Bengaluru", 28.61, 77.21), false); // Delhi
+});
+
+test("bill adds up food and tip", () => {
+  const b = billText({ restaurant: "Dosa Co 25, Pune", items: [{ name: "Dosa", qty: 2, price: 620 }], total: 1240, tip: 30, deliver_to: "Pune", payment: "Cash on delivery" });
+  assert.match(b, /2 × Dosa @ ₹620 = ₹1,240/);
+  assert.match(b, /Rider tip: ₹30\nTO PAY: ₹1,270/);
+  assert.match(b, /not ordered yet/);
 });

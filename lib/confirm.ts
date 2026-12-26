@@ -7,8 +7,23 @@ type Msg = { role: string; parts: Part[] };
 const YES = /^\s*(yes|yeah|yep|yup|y|sure|ok(ay)?|confirm(ed)?|go ahead|place( it| the order)?|order it|do it|haan?|haanji|ji( haan)?|theek hai|thik hai|thik h|kar do|order kar do|karo|chalega|bilkul|pakka|done)\b/i;
 const NOT_YET = /\b(no|not|don'?t|wait|change|instead|but|nahi|nahin|mat|ruko|ruk|badlo|abhi nahi)\b/i;
 
+const NO_TIP = /\b(no|without( a| any)?|zero|skip( the)?)\s+tip\b|\btip\s+(nahi|nahin|mat)\b/i;
+
 export function isAffirmative(text: string): boolean {
-  return YES.test(text) && !NOT_YET.test(text);
+  const t = text.replace(NO_TIP, "").replace(/^[\s,.]+/, ""); // "yes, no tip" is a yes
+  return YES.test(t) && !NOT_YET.test(t);
+}
+
+// "Yes, but by UPI" to a cash bill is not a yes to that bill. Returns what differs, or null.
+export function differsFromBill(text: string, bill: { method?: string; tip: number }): string | null {
+  const methods: string[] = [...text.toLowerCase().matchAll(/\b(cash|upi|gpay|google pay|phonepe|paytm|card)\b/g)].map((m) => (m[1] === "cash" || m[1] === "card" ? m[1] : "upi"));
+  if (bill.method && methods.length && !methods.includes(bill.method)) return `pay by ${methods[0]}, but the bill says ${bill.method}`;
+  if (NO_TIP.test(text)) return bill.tip ? `no tip, but the bill has a ₹${bill.tip} tip` : null;
+  if (!/\btip\b/i.test(text)) return null;
+  const m = text.match(/(\d{1,4})\s*(?:rs\.?|rupees|₹)?\s*(?:as\s+)?(?:a\s+)?tip\b|\btip\s*(?:of|is|:)?\s*(?:rs\.?|₹)?\s*(\d{1,4})/i);
+  const wanted = m ? Number(m[1] ?? m[2]) : null;
+  if (wanted === null ? bill.tip > 0 : wanted === bill.tip) return null;
+  return `a ${wanted === null ? "" : `₹${wanted} `}tip, but the bill has ${bill.tip ? `₹${bill.tip}` : "no tip"}`;
 }
 
 function toolName(p: Part): string | undefined {
@@ -16,14 +31,14 @@ function toolName(p: Part): string | undefined {
 }
 
 // confirmation_id of the latest successful preview_order in the conversation, and where it was.
-export function lastPreviewId(messages: Msg[]): { id: string; index: number } | null {
+export function lastPreviewId(messages: Msg[]): { id: string; index: number; method?: string; tip: number } | null {
   for (let i = messages.length - 1; i >= 0; i--) {
     const parts = messages[i].parts ?? [];
     for (let j = parts.length - 1; j >= 0; j--) {
       const p = parts[j];
       if (toolName(p) !== "preview_order" || p.state !== "output-available") continue;
-      const id = JSON.stringify(p.output ?? "").match(/cnf_[A-Za-z0-9_-]+/)?.[0];
-      if (id) return { id, index: i };
+      const out = JSON.stringify(p.output ?? ""), id = out.match(/cnf_[A-Za-z0-9_-]+/)?.[0];
+      if (id) return { id, index: i, method: out.match(/"payment_method\\*":\\*"(\w+)/)?.[1], tip: Number(out.match(/"tip\\*":(\d+)/)?.[1] ?? 0) };
     }
   }
   return null;
@@ -38,10 +53,12 @@ export function confirmationGate(
   const last = lastPreviewId(history);
   if (!last) return `Blocked by Genie: no order preview has been shown yet. Call preview_order. ${ask}`;
   if (input.confirmation_id !== last.id) return `Blocked by Genie: that is not the confirmation_id of the latest preview the user saw. ${ask}`;
-  const yeses = history.slice(last.index + 1)
-    .filter((m) => m.role === "user")
-    .filter((m) => isAffirmative(m.parts.filter((p) => p.type === "text").map((p) => p.text).join(" "))).length;
+  const said = history.slice(last.index + 1).filter((m) => m.role === "user")
+    .map((m) => m.parts.filter((p) => p.type === "text").map((p) => p.text).join(" "));
+  const yeses = said.filter(isAffirmative).length;
   if (yeses < 1) return `Blocked by Genie: the user has not said yes to the latest preview. ${ask}`;
+  const change = said.map((t) => differsFromBill(t, last)).find(Boolean);
+  if (change) return `Blocked by Genie: the user asked for ${change}. Call preview_order again with their payment_method and tip, then show the new bill and wait for their yes.`;
   if (input.extra_confirmation && yeses < 2) {
     return "Blocked by Genie: this order needs a second explicit yes for the amount. Tell the user the total and why, and ask again.";
   }

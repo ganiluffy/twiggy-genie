@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { confirmationGate, isAffirmative, priceLimit } from "./confirm.ts";
+import { confirmationGate, differsFromBill, isAffirmative, priceLimit } from "./confirm.ts";
 
 const user = (text: string) => ({ role: "user", parts: [{ type: "text", text }] });
 const preview = (id: string) => ({
@@ -21,6 +21,21 @@ test("blocks ordering without a yes to the latest preview", () => {
 test("allows ordering after a yes to that exact preview", () => {
   const history = [user("spicy veg under 300"), preview("cnf_A"), user("yes")];
   assert.equal(confirmationGate(history, { confirmation_id: "cnf_A" }, false), null);
+});
+
+test("a yes with another payment method or tip needs a new bill", () => {
+  const cash = { method: "cash", tip: 0 }, upi20 = { method: "upi", tip: 20 };
+  for (const t of ["yes", "yes, cash", "yes no tip", "haan chalega", "cash and no tip"]) assert.equal(differsFromBill(t, cash), null, t);
+  for (const t of ["yes by UPI", "ok gpay", "yes add 20 tip", "yes, tip ₹50", "yes and add a tip"]) assert.ok(differsFromBill(t, cash), t);
+  for (const t of ["yes", "yes upi with 20 tip", "yes with the tip"]) assert.equal(differsFromBill(t, upi20), null, t);
+  for (const t of ["yes, cash", "yes, no tip", "yes 50 rs tip"]) assert.ok(differsFromBill(t, upi20), t);
+  for (const t of ["yes, no tip", "no tip, yes", "ok without tip"]) assert.ok(isAffirmative(t), t);
+  for (const t of ["no", "no tip", "no tip, wait"]) assert.ok(!isAffirmative(t), t);
+  // Real MCP output carries the bill twice: as escaped text and as structured data.
+  const data = { confirmation_id: "cnf_A", payment_method: "cash", tip: 0 };
+  const bill = { role: "assistant", parts: [{ type: "dynamic-tool", toolName: "preview_order", state: "output-available", output: { content: [{ type: "text", text: JSON.stringify(data) }], structuredContent: data } }] };
+  assert.match(confirmationGate([bill, user("yes, UPI")], { confirmation_id: "cnf_A" }, false)!, /upi, but the bill says cash/);
+  assert.equal(confirmationGate([bill, user("yes, no tip")], { confirmation_id: "cnf_A" }, false), null);
 });
 
 test("an old yes does not carry over to a new preview", () => {

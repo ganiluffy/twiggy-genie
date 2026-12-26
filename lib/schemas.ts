@@ -110,7 +110,8 @@ export const LocateInput = z.object({
 export const PAYMENT_METHODS = { cash: "Cash on delivery", upi: "UPI on delivery (scan the rider's QR)", card: "Card on delivery (rider's card machine)" } as const;
 export const PaymentMethod = z.enum(["cash", "upi", "card"]);
 export const PreviewOrderInput = z.object({
-  payment_method: PaymentMethod.default("cash").describe("How the user pays on delivery: cash, upi or card. Ask the user if they haven't said; the bill shows it and they can change it"),
+  payment_method: PaymentMethod.optional().describe("How the user pays on delivery: cash, upi or card. Leave out if the user hasn't said: the bill then uses cash and tells you to ask them"),
+  tip: z.number().int().min(0).max(500).optional().describe("Tip for the rider in rupees, only an amount the user chose (0 = they said no tip). Leave out if they haven't said"),
 });
 
 export const PlaceOrderInput = z.object({
@@ -184,12 +185,19 @@ export const CartOutput = z.object({
   warnings: z.array(z.string()),
 });
 
+const Money = {
+  tip: z.number().describe("Tip for the rider, in rupees"),
+  amount_to_pay: z.number().describe("Food total + tip: what the user pays on delivery"),
+  bill: z.string().describe("Itemised bill as text. Show it to the user as it is"),
+};
 export const PreviewOutput = CartOutput.extend({
   confirmation_id: z.string(),
   expires_at: z.string(),
   deliver_to: z.string().describe("Delivery address this bill is for; show it and let the user change it before saying yes"),
   payment_method: PaymentMethod,
   payment_label: z.string(),
+  ...Money,
+  ask_user: z.string().nullable().describe("Question to ask the user together with the bill (payment method, tip); null when they already chose"),
   needs_extra_confirmation: z.boolean(),
   extra_confirmation_reasons: z.array(z.string()),
   next_step: z.string(),
@@ -207,6 +215,7 @@ export const OrderOutput = z.object({
   deliver_to: z.string(),
   payment_method: PaymentMethod,
   payment_label: z.string(),
+  ...Money,
   placed_at: z.string(),
   eta_minutes: z.number(),
   estimated_delivery_at: z.string(),

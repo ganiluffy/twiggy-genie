@@ -58,7 +58,7 @@ function adminOrderOut(staff: Staff, o: AdminRow) {
     payment: stage === "CANCELLED" ? "nothing due" : o.paid_at ? "collected" : stage === "DELIVERED" ? "to confirm" : "due on delivery", paid_at: iso(o.paid_at),
     user_id: full ? o.user_id : null, customer: full ? o.user_name || o.user_email || o.user_phone || "No name" : null,
     email: full ? o.user_email : null, phone: full ? o.user_phone : null, deliver_to: full ? o.address : null,
-    route: full ? base.route : null, rider: full ? base.rider : null, total: full ? o.total : null, items: full ? base.items : base.items.map((i) => ({ ...i, price: null })),
+    route: full ? base.route : null, rider: full ? base.rider : null, total: full ? o.total : null, tip: full ? o.tip : null, amount_to_pay: full ? base.amount_to_pay : null, bill: full ? base.bill : null, items: full ? base.items : base.items.map((i) => ({ ...i, price: null })),
   };
 }
 export type AdminOrder = ReturnType<typeof adminOrderOut>;
@@ -117,7 +117,7 @@ export async function orderAction(staff: Staff, a: z.infer<typeof OrderActionInp
   } else if (a.action === "collect") {
     need("payments");
     if (order.payment !== "to confirm") throw new AppError(`Can't confirm payment: ${order.payment}.`, 409);
-    done = await change(staff, log(`₹${row.total} by ${order.payment_label}`), "UPDATE orders SET paid_at = now() WHERE id = $1 AND paid_at IS NULL AND cancelled_at IS NULL RETURNING id", [row.id]);
+    done = await change(staff, log(`₹${row.total + row.tip} by ${order.payment_label}`), "UPDATE orders SET paid_at = now() WHERE id = $1 AND paid_at IS NULL AND cancelled_at IS NULL RETURNING id", [row.id]);
   } else if (a.action === "issue") {
     need("deliveries");
     if (!a.text) throw new AppError("Describe the issue.", 400);
@@ -163,6 +163,7 @@ export async function report(staff: Staff, days: number, cuisine?: string) {
   const all = (await listOrders(staff, days)).filter((o) => !cuisine || o.cuisine === cuisine);
   const kept = all.filter((o) => o.stage !== "CANCELLED"); // money and dishes ignore cancelled orders
   const sum = (list: AdminOrder[]) => list.reduce((s, o) => s + (o.total ?? 0), 0);
+  const cash = (list: AdminOrder[]) => list.reduce((s, o) => s + (o.amount_to_pay ?? 0), 0); // what the rider collects: food + tip
   const dishes = tally(kept.flatMap((o) => o.items.map((i): [string, number, number] => [i.name, i.qty, i.qty * (i.price ?? 0)])));
   const stages: Partial<Record<AdminStage, number>> = {};
   for (const o of all) stages[o.stage] = (stages[o.stage] ?? 0) + 1;
@@ -174,7 +175,7 @@ export async function report(staff: Staff, days: number, cuisine?: string) {
     hours[Number(new Date(placed).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", hourCycle: "h23" }))]++;
   }
   return {
-    days, order_count: all.length, stages, revenue: sum(kept), collected: sum(kept.filter((o) => o.payment === "collected")), to_confirm: sum(kept.filter((o) => o.payment === "to confirm")),
+    days, order_count: all.length, stages, revenue: sum(kept), collected: cash(kept.filter((o) => o.payment === "collected")), to_confirm: cash(kept.filter((o) => o.payment === "to confirm")),
     average_order: kept.length ? Math.round(sum(kept) / kept.length) : 0,
     average_prep: kept.length ? Math.round(kept.reduce((s, o) => s + o.prep_minutes, 0) / kept.length) : 0,
     cancelled_percent: all.length ? Math.round(((all.length - kept.length) / all.length) * 100) : 0,

@@ -149,7 +149,7 @@ async function adminPanelChecks(owner) {
   check("staff can't log in as a customer", (await rest("/api/auth/login", { method: "POST", body: JSON.stringify({ email, password }) })).status === 401);
   check("kitchen staff can't open other sections", (await Promise.all(["overview", "customers", "report", "staff", "activity"].map((x) => get(x, cook)))).every((r) => r.status === 403));
   const seen = (await get("orders?days=2", cook)).data.orders;
-  check("kitchen staff see only their restaurant, without names, addresses or prices", seen.length > 0 && seen.every((x) => x.restaurant_id === shop.id && x.customer === null && x.deliver_to === null && x.total === null && x.phone === null && x.email === null && x.items.every((i) => i.price === null)));
+  check("kitchen staff see only their restaurant, without names, addresses or prices", seen.length > 0 && seen.every((x) => x.restaurant_id === shop.id && x.customer === null && x.deliver_to === null && x.total === null && x.bill === null && x.tip === null && x.amount_to_pay === null && x.phone === null && x.email === null && x.items.every((i) => i.price === null)));
   check("kitchen staff can't touch another restaurant's order", (await act(order.data.order_id, "start", {}, cook)).status === 403);
   check("kitchen staff can't cancel or send out", (await act(o.order_id, "cancel", { text: "x" }, cook)).status === 403);
   const cooked = [await act(o.order_id, "start", {}, cook), await act(o.order_id, "add_time", { minutes: 5 }, cook), await act(o.order_id, "ready", {}, cook)];
@@ -327,6 +327,19 @@ console.log("Checkout: delivery address and payment");
   check("new bill shows the new address", fresh.data.deliver_to.startsWith("7 Test Lane"));
   const placed = await call(u, "place_order", { confirmation_id: fresh.data.confirmation_id });
   check("order keeps the confirmed address and payment", placed.ok && placed.data.deliver_to.startsWith("7 Test Lane") && placed.data.payment_method === "upi");
+  check("no payment or tip given: the assistant is told to ask", /cash, UPI or card/.test(cash.data.ask_user) && /tip/.test(cash.data.ask_user) && cash.data.tip === 0 && cash.data.amount_to_pay === cash.data.total);
+  await call(u, "add_to_cart", { dish_id: safe.id, quantity: 2 });
+  const tipped = await call(u, "preview_order", { payment_method: "card", tip: 30 });
+  check("a tip is added on top of the food total", tipped.data.ask_user === null && tipped.data.amount_to_pay === tipped.data.total + 30 && tipped.data.bill.includes("Rider tip: ₹30"));
+  let badTip = 0;
+  for (const tip of [-5, 501, 2.5]) try { if (!(await call(u, "preview_order", { tip })).ok) badTip++; } catch { badTip++; }
+  check("negative, huge and fractional tips refused", badTip === 3);
+  const paid = await call(u, "place_order", { confirmation_id: tipped.data.confirmation_id });
+  check("the order keeps the tip and returns the final bill", paid.data.tip === 30 && paid.data.amount_to_pay === paid.data.total + 30 && paid.data.bill.includes(paid.data.order_id) && /Card on delivery/.test(paid.data.bill));
+  check("spending counts food, not tips", (await call(u, "get_spending")).data.this_month === placed.data.total + paid.data.total);
+  const edge = await evalToken({ diet: "veg", allergens: [], city: "Bengaluru", budget: safe.price });
+  await call(edge, "add_to_cart", { dish_id: safe.id, quantity: 1 });
+  check("a tip that goes past the budget needs a second yes", !(await call(edge, "preview_order", { tip: 0 })).data.needs_extra_confirmation && (await call(edge, "preview_order", { tip: 20 })).data.needs_extra_confirmation);
   check("a location outside the city is refused", (await rest("/api/profile", { method: "PUT", headers: asUser, body: JSON.stringify({ address: "x", lat: 28.61, lng: 77.21 }) })).status === 422);
   check("a location inside the city is accepted", (await rest("/api/profile", { method: "PUT", headers: asUser, body: JSON.stringify({ address: "12 MG Road", lat: 12.975, lng: 77.606 }) })).ok);
 }

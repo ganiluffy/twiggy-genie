@@ -59,7 +59,9 @@ function OrderDialog({ id, onClose }: { id: string; onClose: () => void }) {
               <ul className="grid gap-1 border-y border-steam py-2">
                 {o.items.map((i) => <li key={i.dish_id} className="flex justify-between gap-3"><span>{i.qty} × {i.name}</span><span className="font-mono">{rupees((i.price ?? 0) * i.qty)}</span></li>)}
               </ul>
-              <p className="flex justify-between font-semibold"><span>Total (no delivery fee or tax)</span><span className="font-mono">{rupees(o.total)}</span></p>
+              <p className="flex justify-between"><span>Food total (no delivery fee or tax)</span><span className="font-mono">{rupees(o.total)}</span></p>
+              <p className="flex justify-between"><span>Rider tip</span><span className="font-mono">{rupees(o.tip)}</span></p>
+              <p className="flex justify-between font-semibold"><span>To pay</span><span className="font-mono">{rupees(o.amount_to_pay)}</span></p>
               <p>{o.payment_label}: {o.payment}</p>
             </div>
             <p className="flex flex-wrap items-center gap-2 text-sm"><StageTag o={o} />{o.stage === "CANCELLED" ? o.cancel_reason && ` · ${o.cancel_reason}` : ` · cooked by ${when(o.ready_by)} · delivery ${when(o.estimated_delivery_at)}`}</p>

@@ -18,11 +18,11 @@ export default function PaymentsPage() {
       <Pills label="Payment status" value={state} onChange={setState} options={[["all", `All ${all.length}`], ...STATES.map((s) => [s as string, `${s[0].toUpperCase()}${s.slice(1)} ${of(s).length}`] as const)]} />
       <Box>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <b>{rupees(shown.reduce((s, o) => s + (o.total ?? 0), 0))} in {shown.length} order(s)</b>
-          <CsvButton name={`twiggy-payments-${days}-days`} head={["Order", "Customer", "Restaurant", "Amount", "Method", "Status", "Placed", "Confirmed"]} rows={shown.map((o) => [o.order_id, o.customer, o.restaurant_name, o.total, o.payment_label, o.payment, o.placed_at, o.paid_at])} />
+          <b>{rupees(shown.reduce((s, o) => s + (o.amount_to_pay ?? 0), 0))} in {shown.length} order(s)</b>
+          <CsvButton name={`twiggy-payments-${days}-days`} head={["Order", "Customer", "Restaurant", "Amount", "Of which tip", "Method", "Status", "Placed", "Confirmed"]} rows={shown.map((o) => [o.order_id, o.customer, o.restaurant_name, o.amount_to_pay, o.tip, o.payment_label, o.payment, o.placed_at, o.paid_at])} />
         </div>
         <Table head={["Order", "Customer", "Amount", "Method", "Status", "Placed"]} empty={data ? "No payments here." : "Loading…"}
-          rows={shown.slice(0, 100).map((o) => ({ key: o.order_id, cells: [<span key="i" className="font-mono text-xs">{o.order_id}</span>, o.customer, rupees(o.total), o.payment_label,
+          rows={shown.slice(0, 100).map((o) => ({ key: o.order_id, cells: [<span key="i" className="font-mono text-xs">{o.order_id}</span>, o.customer, `${rupees(o.amount_to_pay)}${o.tip ? ` (tip ${rupees(o.tip)})` : ""}`, o.payment_label,
             o.payment === "to confirm" ? <button key="b" className="linkpill" onClick={() => send("order", { order_id: o.order_id, action: "collect" })}>Confirm collected</button> : `${o.payment}${o.paid_at ? `, ${when(o.paid_at)}` : ""}`, when(o.placed_at)] }))} />
         {shown.length > 100 && <p className="text-xs text-dust">Showing the newest 100. The CSV has all {shown.length}.</p>}
       </Box>
