@@ -111,7 +111,8 @@ Tools          search_restaurants   get_menu
       <footer className="border-t border-steam">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-5 py-8 text-sm text-dust md:px-6">
           <span className="flex items-center gap-2 font-display font-bold text-rice"><Logo className="size-5" />Twiggy</span>
-          <Link href="/credits" className="hover:text-rice">Photo credits</Link>
+          {/* Wikimedia photos are CC BY / BY-SA: the licence requires credit, so one small link stays. */}
+          <Link href="/credits" className="text-xs hover:text-rice">Photos: Wikimedia Commons</Link>
           <Link href="/admin/login" className="hover:text-rice">Staff login</Link>
           <a href="https://github.com/ganiluffy/twiggy-genie" className="hover:text-rice">Source on GitHub</a>
         </div>

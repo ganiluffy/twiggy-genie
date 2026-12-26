@@ -427,7 +427,6 @@ export default function ChatPage() {
                 <Link href="/profile" className="rounded-xl p-2 hover:bg-steam">Profile, diet and allergies</Link>
                 <Link href="/profile#mcp" className="rounded-xl p-2 hover:bg-steam">Use Twiggy in Claude or Cursor</Link>
                 <ThemeToggle className="rounded-xl p-2 text-left hover:bg-steam" />
-                <Link href="/credits" className="rounded-xl p-2 text-sm text-dust hover:bg-steam">Photo credits</Link>
                 <label className="grid gap-1 p-2 text-sm text-dust">
                   Voice language
                   <select value={voiceLang} onChange={(e) => { setVoiceLang(e.target.value); localStorage.setItem("voiceLang", e.target.value); }}
