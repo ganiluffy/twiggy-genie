@@ -63,20 +63,50 @@ The token is the MCP bearer token for a fresh user with that profile. Logged-in 
 
 ## Connect an MCP client
 
-- **MCP Inspector**: `npx @modelcontextprotocol/inspector`, transport *Streamable HTTP*, URL `http://localhost:3000/mcp`, header `Authorization: Bearer <token>`.
-- **Claude Desktop** (via `mcp-remote`):
+Endpoint: `https://twiggy-genie-iota-kohl.vercel.app/mcp` (Streamable HTTP; locally `http://localhost:3000/mcp`). Every client sends `Authorization: Bearer <token>`. Get a token from [Get a test token](#get-a-test-token), or log in and use **Profile → Create MCP token** so orders land in your own account. Treat the token like a password.
+
+- **MCP Inspector**: `npx @modelcontextprotocol/inspector`, transport *Streamable HTTP*, the URL above, header `Authorization: Bearer <token>`, then Connect → Tools → List Tools.
+- **Claude Desktop** (Settings → Developer → Edit Config, then quit and reopen Claude), via `mcp-remote`:
 
 ```json
 {
   "mcpServers": {
     "twiggy": {
       "command": "npx",
-      "args": ["-y", "mcp-remote", "http://localhost:3000/mcp", "--header", "Authorization:${AUTH_HEADER}"],
+      "args": ["-y", "mcp-remote", "https://twiggy-genie-iota-kohl.vercel.app/mcp", "--header", "Authorization:${AUTH_HEADER}"],
       "env": { "AUTH_HEADER": "Bearer <token>" }
     }
   }
 }
 ```
+
+- **Claude Code**:
+
+```bash
+claude mcp add --transport http twiggy https://twiggy-genie-iota-kohl.vercel.app/mcp --header "Authorization: Bearer <token>"
+```
+
+- **Cursor** (`~/.cursor/mcp.json`):
+
+```json
+{ "mcpServers": { "twiggy": { "url": "https://twiggy-genie-iota-kohl.vercel.app/mcp", "headers": { "Authorization": "Bearer <token>" } } } }
+```
+
+- **VS Code** (`.vscode/mcp.json`, Copilot Chat in Agent mode):
+
+```json
+{ "servers": { "twiggy": { "type": "http", "url": "https://twiggy-genie-iota-kohl.vercel.app/mcp", "headers": { "Authorization": "Bearer <token>" } } } }
+```
+
+- **Gemini CLI** (`~/.gemini/settings.json`):
+
+```json
+{ "mcpServers": { "twiggy": { "httpUrl": "https://twiggy-genie-iota-kohl.vercel.app/mcp", "headers": { "Authorization": "Bearer <token>" } } } }
+```
+
+Then ask: *"Using Twiggy, order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I'm vegetarian."* The assistant can search, fill the cart and show the bill, but `place_order` only succeeds with the confirmation id from `preview_order`, so it can't order before you confirm.
+
+**Not supported:** the claude.ai website, the Claude mobile app and ChatGPT connectors need OAuth sign-in; this server uses per-user bearer tokens (the brief's contract), which the clients above support.
 
 ## MCP tools
 
