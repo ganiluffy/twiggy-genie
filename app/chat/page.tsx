@@ -11,6 +11,7 @@ import {
 } from "@/components/ChatParts";
 import { DishArt } from "@/components/Food";
 import { FoodChips } from "@/components/FoodChips";
+import { PhotoDialog } from "@/components/PhotoDialog";
 import { apiFetch, type Profile } from "@/lib/client";
 import { mealOfDay } from "@/lib/moment";
 
@@ -51,8 +52,8 @@ const VOICE_LANGS = [
 ] as const;
 
 // Shrink a photo to at most 1024 px as a JPEG (~100 KB) before it goes to Genie.
-async function shrinkPhoto(file: File): Promise<string> {
-  const img = await createImageBitmap(file);
+async function shrinkPhoto(source: File | HTMLVideoElement): Promise<string> {
+  const img = await createImageBitmap(source);
   const scale = Math.min(1, 1024 / Math.max(img.width, img.height));
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(img.width * scale);
@@ -157,12 +158,12 @@ export default function ChatPage() {
   const [voiceError, setVoiceError] = useState("");
   const [voiceLang, setVoiceLang] = useState("en-IN");
   const [photo, setPhoto] = useState<string | null>(null);
+  const [addingPhoto, setAddingPhoto] = useState(false);
   const [saving, setSaving] = useState(false); // a quantity change is on its way to the server
   const [cartNote, setCartNote] = useState("");
   const [liveLoc, setLiveLoc] = useState(""); // set when the browser already allows location and we used it
   const [staleKey, setStaleKey] = useState(""); // the bill that was on screen when the user last changed the cart by hand
   const inputRef = useRef<HTMLInputElement>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const { messages, sendMessage, setMessages, status, error } = useChat();
   const busy = status === "submitted" || status === "streaming";
@@ -256,11 +257,10 @@ export default function ChatPage() {
     if (text) speak(text, voiceLang);
   }, [status, voiceReply, messages, voiceLang]);
 
-  async function pickPhoto(file: File | undefined) {
-    if (!file) return;
+  async function pickPhoto(source: File | HTMLVideoElement) {
     setVoiceError("");
     try {
-      setPhoto(await shrinkPhoto(file));
+      setPhoto(await shrinkPhoto(source));
     } catch {
       setVoiceError("Couldn't read that photo. Try a JPEG or PNG.");
     }
@@ -415,11 +415,10 @@ export default function ChatPage() {
                 <button type="button" onClick={() => setPhoto(null)} className="rounded-full px-3 py-1 hover:bg-kadai hover:text-rice">Remove</button>
               </div>
             )}
-            <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { pickPhoto(e.target.files?.[0]); e.target.value = ""; }} />
             <div className="mx-auto flex max-w-2xl items-center gap-2 rounded-[28px] border border-steam bg-kadai p-1.5 pl-4 focus-within:border-haldi/60">
               <input ref={inputRef} value={input} onChange={(e) => setInput(e.target.value)} placeholder={listening ? "Listening…" : "Ask Genie…"}
                 aria-label="Message to Genie" className="min-w-0 flex-1 border-0 bg-transparent px-0 focus:ring-0" />
-              <button type="button" onClick={() => fileRef.current?.click()} disabled={busy} aria-label="Send a food photo" title="Send a food photo"
+              <button type="button" onClick={() => setAddingPhoto(true)} disabled={busy} aria-label="Send a food photo" title="Send a food photo"
                 className="grid size-10 place-items-center rounded-full text-dust hover:text-rice disabled:opacity-40">
                 <Svg d={Icon.camera} />
               </button>
@@ -432,6 +431,7 @@ export default function ChatPage() {
               </button>
             </div>
           </form>
+          {addingPhoto && <PhotoDialog onPhoto={pickPhoto} onClose={() => setAddingPhoto(false)} />}
         </main>
 
         <aside className="hidden w-80 shrink-0 overflow-y-auto border-l border-steam p-5 lg:block">
