@@ -31,6 +31,7 @@ Also: phone number login with a one-time code (`/login`), every order with live 
 | Bonus: voice in and out, Hinglish, group orders from a shared link, time and weather suggestions | ✅ Done | see the sections below |
 | Extra: AI budget manager, order from a food photo, admin dashboard | ✅ Done | `/spending`, `/chat`, `/admin` |
 | claude.ai web, Claude mobile and ChatGPT connectors (OAuth) | ✅ Done: Twiggy is its own OAuth 2.1 server (discovery, client registration or client metadata documents, PKCE S256, consent page). The whole flow is checked end to end by `npm run smoke` (14 checks). The token it issues is an ordinary MCP bearer token, so the brief's bearer contract and `/api/eval/token` are unchanged | `lib/oauth.ts`, `app/oauth/authorize`, `app/api/oauth/*`, `app/.well-known/*` |
+| Checkout: the bill shows the delivery address (change it, or use your current location) and a payment method (cash, UPI or card, all paid on delivery; no online payment, so no card or UPI details are collected). Both are saved with the bill: changing either needs a new bill and a new yes, and `place_order` refuses an old confirmation id if the address changed. `preview_order` takes an optional `payment_method` | ✅ Done; 9 smoke checks | `lib/commerce.ts`, `components/ChatParts.tsx` |
 | UI: food photo tiles, cart − 1 + buttons, floating cart bar and bottom tabs on phones, minutes-left tracker, light and dark themes | ✅ Done | `components/FoodChips.tsx`, `app/chat`, `components/SiteHeader.tsx` |
 
 Data lives only in **Postgres** (Neon in production, embedded PGlite locally). No MongoDB: carts, orders and one-time confirmation ids need transactions, unique constraints and atomic "use once" updates, which Postgres gives directly.
@@ -229,7 +230,7 @@ Safety: the link is a random 96-bit id and the only key; the public page never s
 
 ```bash
 npm test             # guardrails, yes-gate (incl. Hinglish), model fallback, meal and weather (lib/*.test.ts)
-npm run smoke        # end-to-end checks against a running server: MCP tools, guardrails, orders, admin, budget, photos, phone login, OAuth
+npm run smoke        # end-to-end checks against a running server: MCP tools, guardrails, orders, checkout, admin, budget, photos, phone login, OAuth
                      # (add ADMIN_EMAIL=… ADMIN_PASSWORD=… in front to also test the admin login)
 npm run check:genie  # Genie wiring with a mock model (no LLM key needed)
 ```

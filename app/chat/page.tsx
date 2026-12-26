@@ -342,7 +342,7 @@ export default function ChatPage() {
                         )}
                         {name === "preview_order" && d?.confirmation_id ? (
                           <ConfirmCard data={d as never} active={key === lastPreviewKey && !billStale && !busy}
-                            onYes={() => send("Yes, place the order")} onChange={() => inputRef.current?.focus()} />
+                            onYes={() => send("Yes, place the order")} onChange={() => inputRef.current?.focus()} onAsk={send} />
                         ) : null}
                         {["place_order", "cancel_order", "track_order"].includes(name) && d?.order_id ? <OrderCard initial={d as never} /> : null}
                       </div>

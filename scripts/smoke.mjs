@@ -223,6 +223,29 @@ if (sendRes.status === 503) {
   check("phone user's profile loads as a customer", me.user.phone === `+91${phone}` && !("is_admin" in me));
 }
 
+console.log("Checkout: delivery address and payment");
+{
+  const u = await evalToken({ diet: "veg", allergens: [], city: "Bengaluru", budget: 2000 });
+  const asUser = { authorization: `Bearer ${u}` };
+  await call(u, "add_to_cart", { dish_id: safe.id, quantity: 1 });
+  const cash = await call(u, "preview_order");
+  check("bill defaults to cash on delivery and shows the address", cash.data.payment_method === "cash" && cash.data.payment_label === "Cash on delivery" && cash.data.deliver_to.includes("Bengaluru"));
+  const upi = await call(u, "preview_order", { payment_method: "upi" });
+  check("bill with UPI on delivery", upi.data.payment_method === "upi" && /UPI/.test(upi.data.payment_label));
+  let badPay = false;
+  try { badPay = !(await call(u, "preview_order", { payment_method: "bitcoin" })).ok; } catch { badPay = true; }
+  check("unknown payment method refused", badPay);
+  const moved = await rest("/api/profile", { method: "PUT", headers: asUser, body: JSON.stringify({ address: "7 Test Lane" }) });
+  check("address can be changed at checkout", moved.ok);
+  check("an old bill stops working after the address changes", !(await call(u, "place_order", { confirmation_id: upi.data.confirmation_id })).ok);
+  const fresh = await call(u, "preview_order", { payment_method: "upi" });
+  check("new bill shows the new address", fresh.data.deliver_to.startsWith("7 Test Lane"));
+  const placed = await call(u, "place_order", { confirmation_id: fresh.data.confirmation_id });
+  check("order keeps the confirmed address and payment", placed.ok && placed.data.deliver_to.startsWith("7 Test Lane") && placed.data.payment_method === "upi");
+  check("a location outside the city is refused", (await rest("/api/profile", { method: "PUT", headers: asUser, body: JSON.stringify({ address: "x", lat: 28.61, lng: 77.21 }) })).status === 422);
+  check("a location inside the city is accepted", (await rest("/api/profile", { method: "PUT", headers: asUser, body: JSON.stringify({ address: "12 MG Road", lat: 12.975, lng: 77.606 }) })).ok);
+}
+
 console.log("OAuth (claude.ai / ChatGPT connectors)");
 {
   const unauth = await fetch(`${BASE}/mcp`, { method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) });

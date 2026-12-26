@@ -70,6 +70,10 @@ CREATE TABLE IF NOT EXISTS orders (
   placed_at timestamptz NOT NULL DEFAULT now(), cancelled_at timestamptz
 );
 CREATE INDEX IF NOT EXISTS orders_user_idx ON orders (user_id, placed_at DESC);
+-- Checkout: the bill fixes where the order goes and how it's paid (pay on delivery; no online payment).
+ALTER TABLE previews ADD COLUMN IF NOT EXISTS deliver_to text;
+ALTER TABLE previews ADD COLUMN IF NOT EXISTS payment_method text NOT NULL DEFAULT 'cash';
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_method text NOT NULL DEFAULT 'cash';
 -- OAuth for claude.ai / ChatGPT connectors: registered clients and single-use authorization codes (stored hashed).
 -- The access tokens they get are ordinary 'mcp' rows in tokens.
 CREATE TABLE IF NOT EXISTS oauth_clients (

@@ -95,6 +95,13 @@ export const UpdateCartInput = z.object({
 
 export const PreviewInput = z.object({});
 
+// Pay on delivery only: there is no online payment, so no card or UPI details are ever collected.
+export const PAYMENT_METHODS = { cash: "Cash on delivery", upi: "UPI on delivery (scan the rider's QR)", card: "Card on delivery (rider's card machine)" } as const;
+export const PaymentMethod = z.enum(["cash", "upi", "card"]);
+export const PreviewOrderInput = z.object({
+  payment_method: PaymentMethod.default("cash").describe("How the user pays on delivery: cash, upi or card. Ask the user if they haven't said; the bill shows it and they can change it"),
+});
+
 export const PlaceOrderInput = z.object({
   confirmation_id: z.string().describe("The confirmation_id returned by preview_order, after the user said yes to that preview"),
   extra_confirmation: z.boolean().default(false).describe("Set true only if preview_order said needs_extra_confirmation and the user confirmed the amount a second time"),
@@ -169,7 +176,9 @@ export const CartOutput = z.object({
 export const PreviewOutput = CartOutput.extend({
   confirmation_id: z.string(),
   expires_at: z.string(),
-  deliver_to: z.string(),
+  deliver_to: z.string().describe("Delivery address this bill is for; show it and let the user change it before saying yes"),
+  payment_method: PaymentMethod,
+  payment_label: z.string(),
   needs_extra_confirmation: z.boolean(),
   extra_confirmation_reasons: z.array(z.string()),
   next_step: z.string(),
@@ -183,6 +192,8 @@ export const OrderOutput = z.object({
   items: z.array(z.object({ dish_id: z.string(), name: z.string(), qty: z.number(), price: z.number() })),
   total: z.number(),
   deliver_to: z.string(),
+  payment_method: PaymentMethod,
+  payment_label: z.string(),
   placed_at: z.string(),
   eta_minutes: z.number(),
   estimated_delivery_at: z.string(),

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { DishArt, Spice, VegMark } from "./Food";
+import { apiFetch } from "@/lib/client";
 
 // A tool call as it appears in a chat message (MCP tools arrive as "dynamic-tool" parts).
 export type ToolPart = { type: string; toolName?: string; state?: string; input?: unknown; output?: unknown; errorText?: string };
@@ -8,9 +9,10 @@ export type ToolPart = { type: string; toolName?: string; state?: string; input?
 type Item = { dish_id: string; name: string; qty: number; price: number; line_total?: number };
 type Preview = {
   restaurant: { name: string } | null; items: Item[]; total: number; budget: number; eta_minutes: number | null; deliver_to: string;
+  payment_method?: "cash" | "upi" | "card"; payment_label?: string;
   warnings: string[]; needs_extra_confirmation: boolean; extra_confirmation_reasons: string[];
 };
-export type Order = { order_id: string; status: string; restaurant_name: string; items: Item[]; total: number; estimated_delivery_at: string; can_cancel: boolean; placed_at?: string; eta_minutes?: number; deliver_to?: string };
+export type Order = { order_id: string; status: string; restaurant_name: string; items: Item[]; total: number; estimated_delivery_at: string; can_cancel: boolean; placed_at?: string; eta_minutes?: number; deliver_to?: string; payment_label?: string };
 export type Dish = { id: string; name: string; veg_type: string; spice_level: number; price: number; rating: number; eta_minutes: number; allergens: string[] };
 export type Restaurant = {
   id: string; name: string; cuisine: string; rating: number; is_open: boolean; lat: number; lng: number; distance_km: number;
@@ -177,7 +179,73 @@ export function UsualCard({ data, busy, onOrder }: { data: { usual: Usual[] }; b
 }
 
 // preview_order -> the bill. Only the newest bill gets buttons; ordering still needs the user's yes.
-export function ConfirmCard({ data, active, onYes, onChange }: { data: Preview; active: boolean; onYes: () => void; onChange: () => void }) {
+const PAY = [["cash", "💵 Cash"], ["upi", "📱 UPI"], ["card", "💳 Card"]] as const;
+
+// Where it goes and how it's paid are part of the bill. Changing either asks Genie for a new bill (a new confirmation id),
+// and place_order refuses an old id if the address changed after it.
+function CheckoutDetails({ data, active, onAsk }: { data: Preview; active: boolean; onAsk: (text: string) => void }) {
+  const [editing, setEditing] = useState(false);
+  const [address, setAddress] = useState(data.deliver_to.includes("(city centre)") ? "" : data.deliver_to.replace(/, [^,]+$/, ""));
+  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [note, setNote] = useState("");
+
+  function locate() {
+    if (!navigator.geolocation) return setNote("This browser can't share your location. Type the address instead.");
+    setNote("Finding you…");
+    navigator.geolocation.getCurrentPosition(
+      (p) => { setCoords({ lat: p.coords.latitude, lng: p.coords.longitude }); setNote("📍 Location set. Add flat and street so the rider finds you."); },
+      () => setNote("Location is blocked. Allow it in the address bar, or type the address."),
+      { timeout: 10000 },
+    );
+  }
+  async function save() {
+    try {
+      await apiFetch("/api/profile", { method: "PUT", body: { address: address.trim(), ...coords } });
+      setEditing(false);
+      onAsk(`I changed my delivery address to ${address.trim()}. Show me the bill again.`);
+    } catch (e) {
+      setNote((e as Error).message);
+    }
+  }
+
+  return (
+    <div className="mt-3 grid gap-2 rounded-2xl bg-ink/5 p-3 text-xs">
+      <div className="flex items-start gap-2">
+        <span aria-hidden>📍</span>
+        <p className="flex-1"><span className="block text-ink/50">Deliver to</span><span className="font-medium">{data.deliver_to}</span></p>
+        {active && !editing && <button onClick={() => setEditing(true)} className="rounded-full border border-ink/25 px-2.5 py-1 font-medium hover:bg-ink/5">Change</button>}
+      </div>
+      {editing && (
+        <div className="grid gap-2">
+          <input value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Flat, street, area" aria-label="Delivery address"
+            className="rounded-xl border border-ink/20 bg-paper px-3 py-2 text-sm text-ink placeholder:text-ink/40 focus:border-ink/50 focus:ring-0" />
+          <div className="flex flex-wrap gap-2">
+            <button onClick={locate} className="rounded-full border border-ink/25 px-3 py-1.5 font-medium hover:bg-ink/5">📍 Use my current location</button>
+            <button onClick={save} disabled={!address.trim()} className="rounded-full bg-ink px-3 py-1.5 font-semibold text-paper disabled:opacity-40">Save and update bill</button>
+            <button onClick={() => setEditing(false)} className="px-2 text-ink/60 underline">Cancel</button>
+          </div>
+        </div>
+      )}
+      {note && <p className="text-ink/70">{note}</p>}
+      <div className="flex flex-wrap items-center gap-2 border-t border-dashed border-ink/20 pt-2">
+        <span className="text-ink/50">Pay on delivery</span>
+        {PAY.map(([id, label]) => {
+          const on = (data.payment_method ?? "cash") === id;
+          return (
+            <button key={id} disabled={!active || on} aria-pressed={on}
+              onClick={() => onAsk(`Pay by ${id === "cash" ? "cash" : id === "upi" ? "UPI" : "card"} on delivery instead. Show me the bill again.`)}
+              className={`rounded-full px-2.5 py-1 font-medium ${on ? "bg-ink text-paper" : "border border-ink/25 hover:bg-ink/5 disabled:opacity-50"}`}>
+              {label}
+            </button>
+          );
+        })}
+      </div>
+      <p className="text-ink/50">No online payment: you pay the rider when the food arrives.</p>
+    </div>
+  );
+}
+
+export function ConfirmCard({ data, active, onYes, onChange, onAsk }: { data: Preview; active: boolean; onYes: () => void; onChange: () => void; onAsk: (text: string) => void }) {
   const withinBudget = data.total <= data.budget;
   return (
     <section className={`rise relative max-w-md overflow-hidden rounded-3xl border border-ink/10 bg-paper p-5 text-ink shadow-[0_10px_30px_rgb(0_0_0/0.12)] ${active ? "" : "opacity-60"}`}>
@@ -192,7 +260,8 @@ export function ConfirmCard({ data, active, onYes, onChange }: { data: Preview; 
         <span className="text-sm">Total</span>
         <span className="font-mono text-2xl font-bold">{rupees(data.total)}</span>
       </div>
-      <p className="mt-1 text-xs text-ink/60">Arrives in about {data.eta_minutes} min · {data.deliver_to}</p>
+      <p className="mt-1 text-xs text-ink/60">Arrives in about {data.eta_minutes} min</p>
+      <CheckoutDetails key={data.deliver_to} data={data} active={active} onAsk={onAsk} />
       <p className="mt-2 text-xs font-medium">
         <span className="text-[#2f7d4f]">✓ Checked for your diet and allergies</span>
         {withinBudget && <span className="text-[#2f7d4f]"> · ✓ Within your {rupees(data.budget)} budget</span>}
@@ -260,6 +329,7 @@ export function OrderCard({ initial, children }: { initial: Order; children?: (o
             </>
           )}
           <p className="mt-1 text-xs text-dust">{order.restaurant_name} · <span className="font-mono">{order.order_id}</span></p>
+          {order.payment_label && <p className="text-xs text-dust">{order.payment_label}</p>}
         </div>
         <span className="grid justify-items-end gap-1">
           <span className="font-mono text-sm">{rupees(order.total)}</span>

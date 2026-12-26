@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { q } from "./db";
 import { AppError } from "./api";
 import { getUserById, type User } from "./auth";
-import { AddToCartInput, type AddToCart, type SearchFilters, type SimilarFilters } from "./schemas";
+import { AddToCartInput, PAYMENT_METHODS, type AddToCart, type SearchFilters, type SimilarFilters } from "./schemas";
 import {
   canCancel, cleanDescription, dishSimilarity, dishViolations, distanceKm, extraConfirmationReasons, istMonthStart,
   normalizeAllergens, ORDER_STAGES, orderStatus, stageStartMinutes, strictestDiet, summarizeSpending, travelMinutes, type Diet,
@@ -206,7 +206,9 @@ function cartHash(items: { dish_id: string; qty: number; price: number }[]): str
   return createHash("sha256").update(key).digest("hex");
 }
 
-export async function previewOrder(user: User) {
+const PAYMENT_LABELS: Record<string, string> = PAYMENT_METHODS;
+
+export async function previewOrder(user: User, paymentMethod: keyof typeof PAYMENT_METHODS = "cash") {
   const cart = await viewCart(user);
   if (!cart.restaurant) throw new AppError("Your cart is empty. Add dishes first.", 409);
   if (!cart.restaurant.is_open) throw new AppError(`${cart.restaurant.name} is closed and cannot take orders.`, 409);
@@ -217,15 +219,17 @@ export async function previewOrder(user: User) {
   const reasons = await confirmReasons(user, cart.total);
   const id = `cnf_${randomBytes(12).toString("base64url")}`;
   const [p] = await q<{ expires_at: Date }>(
-    `INSERT INTO previews (id, user_id, cart_hash, total, needs_extra_confirmation, expires_at)
-     VALUES ($1, $2, $3, $4, $5, now() + make_interval(secs => $6)) RETURNING expires_at`,
-    [id, user.id, cartHash(cart.items), cart.total, reasons.length > 0, PREVIEW_TTL_SECONDS],
+    `INSERT INTO previews (id, user_id, cart_hash, total, needs_extra_confirmation, expires_at, deliver_to, payment_method)
+     VALUES ($1, $2, $3, $4, $5, now() + make_interval(secs => $6), $7, $8) RETURNING expires_at`,
+    [id, user.id, cartHash(cart.items), cart.total, reasons.length > 0, PREVIEW_TTL_SECONDS, deliveryAddress(user), paymentMethod],
   );
   return {
     ...cart,
     confirmation_id: id,
     expires_at: new Date(p.expires_at).toISOString(),
     deliver_to: deliveryAddress(user),
+    payment_method: paymentMethod,
+    payment_label: PAYMENT_LABELS[paymentMethod],
     needs_extra_confirmation: reasons.length > 0,
     extra_confirmation_reasons: reasons,
     next_step: reasons.length
@@ -239,8 +243,8 @@ function deliveryAddress(user: User): string {
 }
 
 export async function placeOrder(user: User, confirmationId: string, extraConfirmation: boolean) {
-  const [p] = await q<{ cart_hash: string; total: number; needs_extra_confirmation: boolean; used_at: Date | null; expired: boolean }>(
-    "SELECT cart_hash, total, needs_extra_confirmation, used_at, expires_at < now() AS expired FROM previews WHERE id = $1 AND user_id = $2",
+  const [p] = await q<{ cart_hash: string; total: number; needs_extra_confirmation: boolean; used_at: Date | null; expired: boolean; deliver_to: string | null; payment_method: string }>(
+    "SELECT cart_hash, total, needs_extra_confirmation, used_at, expires_at < now() AS expired, deliver_to, payment_method FROM previews WHERE id = $1 AND user_id = $2",
     [confirmationId, user.id],
   );
   if (!p) throw new AppError("Unknown confirmation_id. Call preview_order, show it to the user, and use the id it returns.", 403);
@@ -252,6 +256,10 @@ export async function placeOrder(user: User, confirmationId: string, extraConfir
     throw new AppError("The cart changed after the preview. Call preview_order again and re-confirm with the user.", 409);
   }
   if (!cart.restaurant.is_open) throw new AppError(`${cart.restaurant.name} is closed and cannot take orders.`, 409);
+  // The address is part of what the user confirmed: if it changed since the bill, they confirm again.
+  if (p.deliver_to && p.deliver_to !== deliveryAddress(user)) {
+    throw new AppError("The delivery address changed after the preview. Call preview_order again and re-confirm with the user.", 409);
+  }
   if (p.needs_extra_confirmation && !extraConfirmation) {
     const reasons = await confirmReasons(user, p.total);
     throw new AppError(
@@ -270,12 +278,12 @@ export async function placeOrder(user: User, confirmationId: string, extraConfir
   const rows = await cartRows(user.id);
   const orderId = `ORD-${randomBytes(5).toString("hex").toUpperCase()}`;
   await q(
-    `INSERT INTO orders (id, user_id, restaurant_id, items, total, prep_minutes, travel_minutes, address)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+    `INSERT INTO orders (id, user_id, restaurant_id, items, total, prep_minutes, travel_minutes, address, payment_method)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
     [
       orderId, user.id, cart.restaurant.id,
       JSON.stringify(cart.items.map(({ dish_id, name, qty, price }) => ({ dish_id, name, qty, price }))),
-      cart.total, Math.max(...rows.map((d) => d.prep_minutes)), travelFor(user, rows[0].r).minutes, deliveryAddress(user),
+      cart.total, Math.max(...rows.map((d) => d.prep_minutes)), travelFor(user, rows[0].r).minutes, deliveryAddress(user), p.payment_method,
     ],
   );
   await q("DELETE FROM cart_items WHERE user_id = $1", [user.id]);
@@ -370,7 +378,7 @@ export async function groupAdd(groupId: string, name: string, dishId: string, qu
 
 type OrderRow = {
   id: string; restaurant_id: string; restaurant_name: string; items: { dish_id: string; name: string; qty: number; price: number }[];
-  total: number; prep_minutes: number; travel_minutes: number; address: string; placed_at: Date; cancelled_at: Date | null;
+  total: number; prep_minutes: number; travel_minutes: number; address: string; payment_method: keyof typeof PAYMENT_METHODS; placed_at: Date; cancelled_at: Date | null;
 };
 
 function orderOut(o: OrderRow) {
@@ -380,7 +388,7 @@ function orderOut(o: OrderRow) {
   const starts = stageStartMinutes(o.prep_minutes, o.travel_minutes);
   return {
     order_id: o.id, status, restaurant_id: o.restaurant_id, restaurant_name: o.restaurant_name, items: o.items, total: o.total,
-    deliver_to: o.address, placed_at: new Date(placed).toISOString(), eta_minutes: o.prep_minutes + o.travel_minutes,
+    deliver_to: o.address, payment_method: o.payment_method, payment_label: PAYMENT_LABELS[o.payment_method], placed_at: new Date(placed).toISOString(), eta_minutes: o.prep_minutes + o.travel_minutes,
     estimated_delivery_at: at(starts[4]), can_cancel: canCancel(status),
     timeline: ORDER_STAGES.map((s, i) => ({ status: s, at: at(starts[i]) })),
   };

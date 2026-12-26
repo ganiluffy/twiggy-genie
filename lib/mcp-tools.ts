@@ -59,8 +59,8 @@ export function registerTools(server: McpServer) {
     S.PreviewInput, S.CartOutput, (u) => commerce.viewCart(u), true);
 
   tool(server, "preview_order",
-    "Prepare the order for confirmation. Returns the full preview and a confirmation_id valid for 5 minutes for exactly this cart. Show the preview to the user and wait for an explicit yes before place_order. If needs_extra_confirmation is true, the user must confirm the amount a second time.",
-    S.PreviewInput, S.PreviewOutput, (u) => commerce.previewOrder(u));
+    "Prepare the order for confirmation. Returns the full preview, including the delivery address and payment method (pay on delivery: cash, upi or card), and a confirmation_id valid for 5 minutes for exactly this cart, address and payment method. Show the preview, including address and payment, and wait for an explicit yes before place_order. If needs_extra_confirmation is true, the user must confirm the amount a second time.",
+    S.PreviewOrderInput, S.PreviewOutput, (u, a) => commerce.previewOrder(u, a.payment_method));
 
   tool(server, "place_order",
     "Place the order. Only call after the user explicitly said yes to the preview. Requires the confirmation_id from preview_order; fails if it is missing, expired, already used, or the cart changed since the preview.",
