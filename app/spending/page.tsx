@@ -1,4 +1,5 @@
 "use client";
+import { PageLinks } from "@/components/PageLinks";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -103,7 +104,7 @@ export default function SpendingPage() {
     <main className="mx-auto grid w-full grid-cols-1 max-w-3xl gap-6 px-4 py-8">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h1 className="font-display text-3xl font-bold">Spending</h1>
-        <Link href="/chat" className="text-sm text-haldi underline">Back to Genie</Link>
+        <PageLinks here="/spending" />
       </div>
 
       {/* The month against the budget: the one number that matters most here. */}

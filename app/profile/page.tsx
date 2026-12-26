@@ -1,6 +1,6 @@
 "use client";
+import { PageLinks } from "@/components/PageLinks";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { McpConnect } from "@/components/McpConnect";
@@ -39,13 +39,7 @@ export default function ProfilePage() {
     <main className="mx-auto grid w-full grid-cols-1 max-w-2xl gap-6 px-4 py-8">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h1 className="font-display text-3xl font-bold">Your profile</h1>
-        <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm">
-          <Link href="/chat" className="text-haldi underline">Back to Genie</Link>
-          <Link href="/orders" className="text-haldi underline">Your orders</Link>
-          <Link href="/spending" className="text-haldi underline">Spending and budget</Link>
-          <ThemeToggle className="text-dust underline" />
-          <button onClick={logout} className="text-dust underline">Log out</button>
-        </div>
+        <PageLinks here="/profile" />
       </div>
 
       <form onSubmit={save} className="grid gap-4 rounded-3xl border border-steam bg-kadai p-6">
@@ -58,6 +52,11 @@ export default function ProfilePage() {
       </form>
 
       <McpConnect />
+
+      <div className="linkbar">
+        <ThemeToggle />
+        <button onClick={logout}>Log out</button>
+      </div>
     </main>
   );
 }

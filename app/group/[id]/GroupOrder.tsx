@@ -57,7 +57,7 @@ export default function GroupOrder({ params }: { params: Promise<{ id: string }>
       <main className="mx-auto grid w-full grid-cols-1 max-w-md gap-4 px-4 py-16 text-center">
         <h1 className="font-display text-2xl font-bold">Group order closed</h1>
         <p className="text-dust">{ended}</p>
-        <Link href="/" className="text-haldi underline">Go to Twiggy</Link>
+        <Link href="/" className="linkpill mx-auto">Go to Twiggy →</Link>
       </main>
     );
   }

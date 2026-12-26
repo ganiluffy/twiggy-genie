@@ -2,6 +2,7 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { DishCard, DishDialog, DishSkeleton, ToastBar, useAddToCart, useFavourites, useRecent, type Dish } from "@/components/Shop";
+import { DishShelf } from "@/components/DishShelf";
 import { CATEGORIES } from "@/lib/categories";
 
 type Result = { city: string; personalised: boolean; total: number; dishes: Dish[] };
@@ -116,11 +117,12 @@ export default function Explore() {
       ) : !data && !favsOnly ? (
         <div className="grid grid-cols-1 gap-4 min-[440px]:grid-cols-2 md:gap-5 lg:grid-cols-3 xl:grid-cols-4">{Array.from({ length: 8 }, (_, i) => <DishSkeleton key={i} />)}</div>
       ) : shown.length === 0 ? (
-        <div className="card grid justify-items-center gap-2 rounded-3xl p-10 text-center">
+        <><div className="card grid justify-items-center gap-2 rounded-3xl p-10 text-center">
           <p className="float text-5xl" aria-hidden>{favsOnly ? "♡" : "🔍"}</p>
-          <p className="font-semibold">{favsOnly ? "No favourites yet" : "No dishes match"}</p>
-          <p className="text-sm text-dust">{favsOnly ? "Tap the heart on any dish to keep it here." : "Try fewer words, another cuisine, or turn off Veg only."}</p>
+          <p className="font-semibold">{favsOnly ? "No favourites yet" : `No matching dishes in ${data?.city}`}</p>
+          <p className="text-sm text-dust">{favsOnly ? "Tap the heart on any dish to keep it here." : "Restaurants deliver only inside their own city. Try fewer words, or pick another city at the top."}</p>
         </div>
+        {!favsOnly && <DishShelf title={`Good in ${data?.city} instead`} subtitle="Top-rated dishes, one of each" params={`distinct=1&limit=8${veg ? "&veg_only=1" : ""}`} />}</>
       ) : (
         <div className="grid grid-cols-1 gap-4 min-[440px]:grid-cols-2 md:gap-5 lg:grid-cols-3 xl:grid-cols-4">
           {shown.map((d) => <DishCard key={d.id} dish={d} onAdd={add} adding={adding === d.id} onOpen={setOpen} />)}

@@ -1,4 +1,5 @@
 "use client";
+import { PageLinks } from "@/components/PageLinks";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -34,9 +35,9 @@ export default function OrdersPage() {
 
   return (
     <main className="mx-auto grid w-full grid-cols-1 max-w-2xl gap-6 px-4 py-8">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h1 className="font-display text-3xl font-bold">Your orders</h1>
-        <Link href="/chat" className="text-sm text-haldi underline">Back to Genie</Link>
+        <PageLinks here="/orders" />
       </div>
       {error && <p role="alert" className="text-sm text-chilli">{error}</p>}
       {!orders ? (

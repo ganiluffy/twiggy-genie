@@ -16,7 +16,7 @@ Also: phone number login with a one-time code (`/login`), every order with live 
 
 - **Customer:** open `/login`, enter any 10-digit mobile number (for example `9000000001`) and pick a city and diet. Demo mode shows the 6-digit code on screen, so no SMS is needed. Or sign up with email and password.
 - **MCP / automated tests:** `POST /api/eval/token` (see [Get a test token](#get-a-test-token)) returns a bearer token for a fresh user with any profile.
-- **Admin (`/admin/login`):** the admin email and password are given in the submission form, not in this public repo, because the admin sees every customer's orders.
+- **Admin (`/admin/login`):** the admin email and password are given in the submission form, not in this public repo, because the admin sees every customer's orders. Step-by-step with screenshots: [How to use the admin login](#how-to-use-the-admin-login).
 
 ## Feature status
 
@@ -38,6 +38,7 @@ Also: phone number login with a one-time code (`/login`), every order with live 
 | Live delivery map: each active order shows the restaurant, your home and the rider 🛵 moving between them, with "Your rider is 2.4 km away, about 7 min". `track_order` returns `route` and `rider` (position, km_away, minutes_away), so assistants can answer "where is my rider?". The rider is simulated on a straight line, using the same timestamps as the order status | ✅ Done; unit test + smoke checks | `components/TrackMap.tsx`, `riderPosition` in `lib/rules.ts` |
 | Live location: in the web chat, if the browser already allows location, Genie uses where you are now; the bill's "Use my current location" asks. MCP assistants (Claude, ChatGPT, Cursor) can't read a phone's GPS, so the new `share_my_location` tool gives a one-time link (15 minutes, single use, can't be used to log in); the user opens it, taps "Share my live location", and the next bill uses it. A point outside the user's city is refused | ✅ Done; 8 smoke checks | `app/locate/page.tsx`, `app/api/locate/route.ts`, `lib/auth.ts` |
 | Website redesign: cream / orange / deep-green look (dark theme still available); new home page (hero with dish search, the 8 real cuisines as photo categories, "Popular right now" and "Ready fastest" from the live data); **Explore** page with search suggestions, cuisine and veg filters, price/rating/speed sort, dish details sheet, favourites and recently viewed (these two are kept in the browser only); **Cart** page with thumbnails, − 1 + and a checkout button that opens Genie's bill (so address, payment and the confirmation step still apply); top bar with city, search and a live cart count. Dishes come from `GET /api/dishes`, which is read-only and, when logged in, only lists dishes the user can eat. No invented offers, fees or taxes | ✅ Done; 5 smoke checks; checked at 320–1440 px | `app/page.tsx`, `app/explore`, `app/cart`, `components/Shop.tsx` |
+| Cities: the dataset has 6 (Bengaluru, Mumbai, Delhi, Hyderabad, Pune, Chennai), 20 restaurants and 500 dishes each. The city picker in the top bar switches every dish on the site; logged in it is saved in the profile, which Genie and MCP also use. Restaurants deliver only inside their own city, so a cart from the old city can't be ordered. When nothing matches, Explore shows the top dishes in your city instead | ✅ Done; 3 smoke checks | `components/SiteHeader.tsx`, `lib/commerce.ts`, `app/explore/Explore.tsx` |
 | UI: food photo tiles, cart − 1 + buttons, floating cart bar and bottom tabs on phones, minutes-left tracker, light and dark themes | ✅ Done | `components/FoodChips.tsx`, `app/chat`, `components/SiteHeader.tsx` |
 
 Data lives only in **Postgres** (Neon in production, embedded PGlite locally). No MongoDB: carts, orders and one-time confirmation ids need transactions, unique constraints and atomic "use once" updates, which Postgres gives directly.
@@ -215,6 +216,25 @@ Safety: the link is a random 96-bit id and the only key; the public page never s
 - **Phone login (OTP).** Enter a 10-digit Indian mobile number and get a 6-digit code. Codes are stored only as a hash, expire in 5 minutes, allow 5 wrong tries, can be requested once every 30 seconds, and are deleted when used (`lib/otp.ts`). A new number creates the account with its city, diet and allergies in the same step. Codes are sent by SMS through Twilio when `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_FROM` are set. If an SMS can't be sent (a Twilio trial texts only verified numbers) and `OTP_DEMO_MODE=true`, the code is shown on screen instead, so graders can still log in; without demo mode the request fails with an error. Without them, **demo mode** shows the code on screen: on automatically in local dev, and in production only with `OTP_DEMO_MODE=true` (then anyone can log in as any number, so use it only for a demo with test data). Email and password login still works.
 - **Your orders (`/orders`).** Every order with items, total, address, a live status tracker, and a Cancel button while the restaurant hasn't started cooking. Also in the chat menu.
 - **Admin, with its own login (`/admin/login` → `/admin`).** Role-based: every user has a role, `customer` or `admin`. Customers sign up in the app; the admin account exists only on the server (`ADMIN_EMAIL` + `ADMIN_PASSWORD`, 12+ characters) and signs in only at `/admin/login`, never with a phone code, so demo-mode OTP can't open admin. The admin gets an 8-hour `admin` session in its own `SameSite=Strict` cookie. An admin session can't shop or act as an MCP token, a customer session or MCP token can't open admin pages (401), and the admin email can't sign in through the customer login. The dashboard shows all orders across customers, refreshed every 10 seconds: totals (orders, revenue, customers, accounts), filter by status, search by order id, customer, phone, email or restaurant, and the top restaurants.
+
+### How to use the admin login
+
+1. Open **https://twiggy-genie-iota-kohl.vercel.app/admin/login** (locally: `http://localhost:3000/admin/login`).
+2. Enter the **admin email** and **password**. On the live app they come with the submission form. When you run it yourself, they are the `ADMIN_EMAIL` and `ADMIN_PASSWORD` you set in `.env.local` or on Vercel (12+ characters).
+3. Click **Sign in as admin**. Customer phone codes and customer passwords don't work here, and the admin email can't sign in at `/login`.
+
+   <img src="docs/admin-login.png" alt="Twiggy admin sign-in page with admin email and password fields" width="640">
+
+4. You land on **`/admin`**, the dashboard of every order across all customers. It refreshes every 10 seconds:
+   - **Totals** at the top: orders, revenue (not counting cancelled orders), customers who ordered, and accounts.
+   - **Status filters:** All, Placed, Accepted, Preparing, Out For Delivery, Delivered, Cancelled.
+   - **Search** by order id, customer, phone, email or restaurant.
+   - **Top restaurants** by number of orders, on the right.
+
+   <img src="docs/admin-dashboard.png" alt="Twiggy admin dashboard with order totals, status filters, search, order table and top restaurants" width="800">
+
+5. Click **Log out** (top right) when you're done. The admin session also ends by itself after 8 hours.
+
 - **Several Gemini keys.** Put more than one key in `GOOGLE_GENERATIVE_AI_API_KEY`, separated by commas. Each chat request starts on the next key (round robin), and when a key is out of quota or busy the request moves to the next key, then the next model, looping back to the first key. Free-tier quota is counted per Google Cloud project, so keys must come from different projects to add quota.
 
 ## Deploy (Vercel + Neon)

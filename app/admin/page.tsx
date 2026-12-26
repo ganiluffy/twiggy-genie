@@ -43,7 +43,7 @@ export default function AdminPage() {
     return (
       <main className="mx-auto grid max-w-md gap-3 px-4 py-16 text-center">
         <h1 className="font-display text-2xl font-bold">{error}</h1>
-        <Link href="/admin/login" className="text-haldi underline">Admin sign in</Link>
+        <Link href="/admin/login" className="linkpill mx-auto">Admin sign in →</Link>
       </main>
     );
   }

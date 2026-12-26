@@ -16,3 +16,7 @@ export async function apiFetch<T = unknown>(path: string, init: { method?: strin
 export type Profile = {
   id?: string; email?: string | null; phone?: string | null; name: string; address: string; city: string; diet: string; allergens: string[]; budget: number; monthly_budget?: number | null; lat?: number; lng?: number;
 };
+
+// Logged out, the city picked in the top bar is kept in a cookie so GET /api/dishes can read it.
+export const savedCity = () => (typeof document === "undefined" ? undefined : document.cookie.match(/(?:^|; )city=(\w+)/)?.[1]) ?? "Bengaluru";
+export const saveCity = (city: string) => { document.cookie = `city=${city}; path=/; max-age=31536000; SameSite=Lax`; };

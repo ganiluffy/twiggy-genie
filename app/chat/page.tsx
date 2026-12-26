@@ -447,12 +447,12 @@ export default function ChatPage() {
             {sheet === "menu" ? (
               <>
                 <p className="font-display text-xl font-bold">Twiggy</p>
-                <button onClick={() => { setMessages([]); setSheet(null); }} className="rounded-xl p-2 text-left hover:bg-steam">New chat</button>
-                <Link href="/orders" className="rounded-xl p-2 hover:bg-steam">Your orders</Link>
-                <Link href="/spending" className="rounded-xl p-2 hover:bg-steam">Spending and budget</Link>
-                <Link href="/profile" className="rounded-xl p-2 hover:bg-steam">Profile, diet and allergies</Link>
-                <Link href="/profile#mcp" className="rounded-xl p-2 hover:bg-steam">Connect MCP (Claude, Cursor…)</Link>
-                <ThemeToggle className="rounded-xl p-2 text-left hover:bg-steam" />
+                <button onClick={() => { setMessages([]); setSheet(null); }} className="linkpill w-full! text-left">New chat</button>
+                <Link href="/orders" className="linkpill flex! w-full! justify-between">Your orders<span aria-hidden>›</span></Link>
+                <Link href="/spending" className="linkpill flex! w-full! justify-between">Spending and budget<span aria-hidden>›</span></Link>
+                <Link href="/profile" className="linkpill flex! w-full! justify-between">Profile, diet and allergies<span aria-hidden>›</span></Link>
+                <Link href="/profile#mcp" className="linkpill flex! w-full! justify-between">Connect MCP (Claude, Cursor…)<span aria-hidden>›</span></Link>
+                <ThemeToggle className="linkpill w-full! text-left" />
                 <label className="grid gap-1 p-2 text-sm text-dust">
                   Voice language
                   <select value={voiceLang} onChange={(e) => { setVoiceLang(e.target.value); localStorage.setItem("voiceLang", e.target.value); }}

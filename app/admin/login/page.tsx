@@ -42,7 +42,7 @@ export default function AdminLoginPage() {
           {busy ? "Signing in…" : "Sign in as admin"}
         </button>
       </form>
-      <Link href="/login" className="mt-6 block text-center text-sm text-dust underline">Not an admin? Customer login</Link>
+      <Link href="/login" className="linkpill mx-auto mt-6 block!">Not an admin? Customer login →</Link>
     </main>
   );
 }

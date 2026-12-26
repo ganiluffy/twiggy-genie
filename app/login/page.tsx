@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ProfileFields } from "@/components/ProfileFields";
-import { apiFetch, type Profile } from "@/lib/client";
+import { apiFetch, savedCity, type Profile } from "@/lib/client";
 
 type Method = "phone" | "email";
 type Sent = { phone: string; new_user: boolean; demo_code?: string };
@@ -17,7 +17,7 @@ export default function LoginPage() {
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
   const [sent, setSent] = useState<Sent | null>(null);
-  const [profile, setProfile] = useState<Profile>({ name: "", address: "", city: "Bengaluru", diet: "veg", allergens: [], budget: 500 });
+  const [profile, setProfile] = useState<Profile>({ name: "", address: "", city: savedCity(), diet: "veg", allergens: [], budget: 500 });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -88,16 +88,16 @@ export default function LoginPage() {
                     Demo mode, no SMS sent to this number: your code is <b className="font-mono text-sm">{sent.demo_code}</b>
                   </p>
                 )}
-                <button type="button" onClick={sendCode} disabled={busy} className="w-fit text-xs text-dust underline">Send a new code</button>
+                <button type="button" onClick={sendCode} disabled={busy} className="linkpill">Send a new code</button>
                 {sent.new_user && <p className="text-sm text-dust">New here? Tell Genie about you so it only shows food you can eat.</p>}
               </>
             )}
           </>
         ) : (
           <>
-            <div className="flex gap-4 text-sm">
+            <div className="linkbar">
               {(["login", "signup"] as const).map((m) => (
-                <button type="button" key={m} onClick={() => setMode(m)} className={mode === m ? "font-semibold text-haldi underline" : "text-dust"}>
+                <button type="button" key={m} onClick={() => setMode(m)} aria-pressed={mode === m}>
                   {m === "login" ? "I have an account" : "New account"}
                 </button>
               ))}
@@ -118,7 +118,7 @@ export default function LoginPage() {
           {busy ? "Please wait…" : cta}
         </button>
       </form>
-      <Link href="/admin/login" className="mt-6 block text-center text-xs text-dust underline">Twiggy staff? Admin sign in</Link>
+      <Link href="/admin/login" className="linkpill mx-auto mt-6 block!">Twiggy staff? Admin sign in →</Link>
     </main>
   );
 }

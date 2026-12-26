@@ -120,7 +120,7 @@ export function McpConnect() {
             <button onClick={create} className="rounded-full border border-haldi px-4 py-2 text-sm font-medium text-haldi hover:bg-haldi/10 active:scale-95">
               {token ? "Create another token" : "Create MCP token"}
             </button>
-            <button onClick={revokeAll} className="text-xs text-dust underline hover:text-chilli">Revoke all my tokens</button>
+            <button onClick={revokeAll} className="linkpill hover:text-chilli">Revoke all my tokens</button>
           </div>
           {token && <p className="text-xs text-chilli">Copy it now: it is shown only once. Anyone with it can order as you, so don&apos;t share screenshots of it.</p>}
           <p className="text-sm text-dust">MCP URL: <code className="break-all rounded bg-steam px-1.5 py-0.5">{url}</code></p>

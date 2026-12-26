@@ -84,7 +84,7 @@ export default function CartPage() {
       {state === "ready" && cart && cart.items.length > 0 && (
         <>
           <section className="card grid gap-3 rounded-3xl p-5 lg:hidden" aria-label="Summary"><Summary cart={cart} count={count} hideButton /></section>
-          <div className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 px-4 lg:hidden">
+          <div className="fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-20 px-4 lg:hidden">
             <Link href="/chat?checkout=1" className="press mx-auto flex max-w-md items-center justify-between rounded-full bg-haldi px-6 py-4 font-bold text-ink shadow-xl">
               <span>Checkout · {count} item{count === 1 ? "" : "s"}</span><span>{rupees(cart.total)} →</span>
             </Link>

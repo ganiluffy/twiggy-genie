@@ -30,7 +30,7 @@ export function DishShelf({ title, subtitle, params, layout = "grid", moreHref }
           <h2 className="font-display text-2xl font-bold tracking-tight md:text-3xl">{title}</h2>
           {subtitle && <p className="mt-1 text-sm text-dust">{data?.personalised ? `${subtitle} · matched to your diet and allergies` : subtitle}</p>}
         </div>
-        {moreHref && <Link href={moreHref} className="shrink-0 text-sm font-semibold text-haldi hover:underline">See all →</Link>}
+        {moreHref && <Link href={moreHref} className="linkpill shrink-0">See all →</Link>}
       </div>
       {failed ? (
         <div className="card grid justify-items-center gap-2 rounded-3xl p-8 text-center">

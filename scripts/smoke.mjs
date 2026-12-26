@@ -284,6 +284,16 @@ console.log("Website: Explore and home dishes");
   const pop = await (await rest("/api/dishes?distinct=1&limit=8")).json();
   const base = pop.dishes.map((d) => d.name.replace(/(\s*\([^)]*\))+\s*$/, ""));
   check("popular dishes show one card per dish", new Set(base).size === base.length);
+  const picked = await (await rest("/api/dishes?limit=5", { headers: { cookie: "city=Chennai" } })).json();
+  check("logged out, the city picked in the top bar is used", picked.city === "Chennai" && picked.dishes.length === 5);
+  // Changing city: new dishes, and a cart from the old city can't be ordered.
+  const h = { authorization: `Bearer ${u}` };
+  await rest("/api/cart", { method: "POST", headers: h, body: JSON.stringify({ dish_id: mine.dishes[0].id, quantity: 1 }) });
+  const moved = await rest("/api/profile", { method: "PUT", headers: h, body: JSON.stringify({ city: "Mumbai", address: "" }) });
+  const inMumbai = await (await rest("/api/dishes?limit=5", { headers: h })).json();
+  check("changing city in the profile changes the dishes", moved.status === 200 && inMumbai.city === "Mumbai" && inMumbai.dishes.length === 5);
+  const stale = await rest("/api/orders/preview", { method: "POST", headers: h, body: "{}" });
+  check("a cart from another city can't be ordered", stale.status === 422 && /can't deliver to Mumbai/.test(await stale.text()));
 }
 
 console.log("OAuth (claude.ai / ChatGPT connectors)");

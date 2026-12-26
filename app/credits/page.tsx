@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { PageLinks } from "@/components/PageLinks";
 import photos from "@/data/dish-images.json";
 
 type Photo = { url: string; article: string; author: string; license: string; source: string };
@@ -10,7 +10,7 @@ export default function CreditsPage() {
     <main className="mx-auto grid w-full grid-cols-1 max-w-2xl gap-6 px-4 py-8">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h1 className="font-display text-3xl font-bold">Photo credits</h1>
-        <Link href="/chat" className="text-sm text-haldi underline">Back to Genie</Link>
+        <PageLinks />
       </div>
       <p className="text-sm text-dust">
         Dish photos come from Wikimedia Commons under free licenses and are shown unchanged, cropped to fit. Each photo

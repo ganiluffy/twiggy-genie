@@ -148,11 +148,12 @@ export async function viewCart(user: User) {
   const { diet, avoid } = constraintsFor(user);
   const warnings = [
     ...(r.is_open ? [] : [`${r.name} is closed and cannot take orders`]),
+    ...(r.city === user.city ? [] : [`${r.name} is in ${r.city} and can't deliver to ${user.city}. Start a new cart`]), // city changed after adding
     ...(await confirmReasons(user, total)),
     ...rows.flatMap((d) => dishViolations(d, diet, avoid).map((v) => `${d.name} ${v}`)), // e.g. profile changed after adding
   ];
   const eta = Math.max(...rows.map((d) => d.prep_minutes)) + travelFor(user, r).minutes;
-  return { restaurant: { id: r.id, name: r.name, is_open: r.is_open }, items, total, budget: user.budget, eta_minutes: eta, warnings };
+  return { restaurant: { id: r.id, name: r.name, city: r.city, is_open: r.is_open }, items, total, budget: user.budget, eta_minutes: eta, warnings };
 }
 
 async function safeAlternatives(restaurantId: string, diet: Diet, avoid: string[], spice: number) {
@@ -238,6 +239,7 @@ export async function previewOrder(user: User, paymentMethod: keyof typeof PAYME
   const cart = await viewCart(user);
   if (!cart.restaurant) throw new AppError("Your cart is empty. Add dishes first.", 409);
   if (!cart.restaurant.is_open) throw new AppError(`${cart.restaurant.name} is closed and cannot take orders.`, 409);
+  if (cart.restaurant.city !== user.city) throw new AppError(`${cart.restaurant.name} is in ${cart.restaurant.city} and can't deliver to ${user.city}. Start a new cart with a restaurant in ${user.city}.`, 422);
   const { diet, avoid } = constraintsFor(user);
   const unsafe = cart.items.filter((i) => dishViolations(i, diet, avoid).length);
   if (unsafe.length) throw new AppError(`Remove these first, they break your diet or allergens: ${unsafe.map((i) => i.name).join(", ")}`, 422);

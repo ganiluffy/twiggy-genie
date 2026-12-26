@@ -120,12 +120,14 @@ export default function Home() {
       <footer className="border-t border-steam bg-kadai">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-8 text-sm text-dust md:px-6">
           <span className="flex items-center gap-2 font-display font-bold text-rice"><Logo className="size-5" />Twiggy</span>
-          <Link href="/explore" className="hover:text-rice">Explore</Link>
-          <Link href="/profile#mcp" className="hover:text-rice">Connect MCP</Link>
-          {/* Wikimedia photos are CC BY / BY-SA: the licence requires credit, so one small link stays. */}
-          <Link href="/credits" className="text-xs hover:text-rice">Photos: Wikimedia Commons</Link>
-          <Link href="/admin/login" className="hover:text-rice">Staff login</Link>
-          <a href="https://github.com/ganiluffy/twiggy-genie" className="hover:text-rice">Source on GitHub</a>
+          <nav aria-label="More pages" className="linkbar">
+            <Link href="/explore">Explore</Link>
+            <Link href="/profile#mcp">Connect MCP</Link>
+            {/* Wikimedia photos are CC BY / BY-SA: the licence requires credit, so one small link stays. */}
+            <Link href="/credits">Photos: Wikimedia Commons</Link>
+            <Link href="/admin/login">Staff login</Link>
+            <a href="https://github.com/ganiluffy/twiggy-genie">Source on GitHub ↗</a>
+          </nav>
         </div>
       </footer>
     </>

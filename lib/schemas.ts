@@ -172,7 +172,7 @@ export const MenuOutput = z.object({
 });
 
 export const CartOutput = z.object({
-  restaurant: z.object({ id: z.string(), name: z.string(), is_open: z.boolean() }).nullable(),
+  restaurant: z.object({ id: z.string(), name: z.string(), city: z.string(), is_open: z.boolean() }).nullable(),
   items: z.array(z.object({
     dish_id: z.string(), name: z.string(), qty: z.number(), price: z.number(), line_total: z.number(),
     veg_type: VegType, jain_friendly: z.boolean(), spice_level: z.number(), allergens: z.array(z.string()),
