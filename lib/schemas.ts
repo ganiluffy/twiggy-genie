@@ -188,7 +188,10 @@ export const CartOutput = z.object({
 const Money = {
   tip: z.number().describe("Tip for the rider, in rupees"),
   amount_to_pay: z.number().describe("Food total + tip: what the user pays on delivery"),
-  bill: z.string().describe("Itemised bill as text. Show it to the user as it is"),
+  bill: z.string().describe("The restaurant's bill as text, laid out in columns. Show it to the user as it is, in a code block"),
+  restaurant_city: z.string(),
+  customer_name: z.string().nullable(),
+  payment_status: z.enum(["not_ordered", "to_pay", "paid", "cancelled"]),
 };
 export const PreviewOutput = CartOutput.extend({
   confirmation_id: z.string(),
@@ -198,6 +201,7 @@ export const PreviewOutput = CartOutput.extend({
   payment_label: z.string(),
   ...Money,
   ask_user: z.string().nullable().describe("Question to ask the user together with the bill (payment method, tip); null when they already chose"),
+  restaurant_name: z.string(),
   needs_extra_confirmation: z.boolean(),
   extra_confirmation_reasons: z.array(z.string()),
   next_step: z.string(),
@@ -224,6 +228,7 @@ export const OrderOutput = z.object({
   route: z.object({ restaurant: LatLng, deliver_to: LatLng }).nullable().describe("Restaurant and delivery point, for a map"),
   rider: LatLng.extend({ km_away: z.number(), minutes_away: z.number() }).nullable()
     .describe("Delivery rider's position while OUT_FOR_DELIVERY (simulated), with distance and minutes to the customer; null otherwise"),
+  track_url: z.string().optional().describe("Twiggy page with the live map, for apps that can't show the map in the chat"),
 });
 
 export const UsualOutput = z.object({

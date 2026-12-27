@@ -3,6 +3,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { DishArt, Spice, VegMark } from "./Food";
 import { apiFetch } from "@/lib/client";
+import { billHtml, type Bill } from "@/lib/bill";
 import { distanceKm, riderPosition } from "@/lib/rules";
 
 const TrackMap = dynamic(() => import("./TrackMap"), { ssr: false }); // Leaflet needs the browser
@@ -314,7 +315,8 @@ function BillButton({ order }: { order: Order }) {
       <button onClick={() => setOpen(true)} className="linkpill w-fit">View bill</button>
       {open && (
         <dialog ref={ref} onClose={() => setOpen(false)} aria-label={`Bill for ${order.order_id}`} className="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-3xl border border-steam bg-kadai p-5 text-rice backdrop:bg-black/60">
-          <pre className="receipt whitespace-pre-wrap break-words bg-kadai font-mono text-sm leading-relaxed">{order.bill}</pre>
+          {/* billHtml escapes every name */}
+          <div className="receipt" dangerouslySetInnerHTML={{ __html: billHtml(order as unknown as Bill) }} />
           <div className="mt-4 flex flex-wrap gap-2">
             <button onClick={() => window.print()} className="rounded-full bg-haldi px-4 py-2 text-sm font-semibold text-ink">Print or save as PDF</button>
             <button onClick={() => ref.current?.close()} className="linkpill">Close</button>

@@ -58,7 +58,7 @@ function adminOrderOut(staff: Staff, o: AdminRow) {
     payment: stage === "CANCELLED" ? "nothing due" : o.paid_at ? "collected" : stage === "DELIVERED" ? "to confirm" : "due on delivery", paid_at: iso(o.paid_at),
     user_id: full ? o.user_id : null, customer: full ? o.user_name || o.user_email || o.user_phone || "No name" : null,
     email: full ? o.user_email : null, phone: full ? o.user_phone : null, deliver_to: full ? o.address : null,
-    route: full ? base.route : null, rider: full ? base.rider : null, total: full ? o.total : null, tip: full ? o.tip : null, amount_to_pay: full ? base.amount_to_pay : null, bill: full ? base.bill : null, items: full ? base.items : base.items.map((i) => ({ ...i, price: null })),
+    route: full ? base.route : null, rider: full ? base.rider : null, total: full ? o.total : null, tip: full ? o.tip : null, amount_to_pay: full ? base.amount_to_pay : null, bill: full ? base.bill : null, customer_name: full ? base.customer_name : null, payment_status: full ? base.payment_status : null, items: full ? base.items : base.items.map((i) => ({ ...i, price: null })),
   };
 }
 export type AdminOrder = ReturnType<typeof adminOrderOut>;

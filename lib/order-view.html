@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Twiggy order</title>
+<style>/*LEAFLET_CSS*/</style>
+<style>
+  :root { --bg: #fffaf2; --ink: #1c1a17; --soft: #6b6257; --line: #e6ddcf; --hot: #ff6b35; }
+  :root[data-theme="dark"] { --bg: #1f1c19; --ink: #f6efe4; --soft: #b3a99b; --line: #3a352f; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, sans-serif; }
+  #app { display: grid; gap: 14px; padding: 16px; }
+  #app > *, .row > * { min-width: 0; }
+  h1 { margin: 0; font-size: 26px; line-height: 1.1; }
+  p { margin: 0; }
+  .soft { color: var(--soft); font-size: 13px; }
+  ol { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin: 0; padding: 0; list-style: none; text-align: center; font-size: 11px; color: var(--soft); }
+  li { border-top: 4px solid var(--line); padding-top: 6px; }
+  li.on { border-color: var(--hot); color: var(--ink); }
+  li[aria-current] { font-weight: 700; }
+  #map { height: 260px; border: 1px solid var(--line); border-radius: 14px; z-index: 0; }
+  .pin { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #fff; font-size: 19px; box-shadow: 0 2px 8px #0005; }
+  .pin.rider { background: var(--hot); }
+  summary, button { min-height: 44px; font: inherit; font-weight: 600; cursor: pointer; }
+  summary { display: list-item; padding: 10px 0; }
+  button { padding: 0 18px; border: 0; border-radius: 22px; background: var(--hot); color: #1c1a17; }
+  :focus-visible { outline: 3px solid var(--hot); outline-offset: 2px; }
+  pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+  [hidden] { display: none !important; }
+</style>
+<main id="app">
+  <header><h1 id="title" aria-live="polite">Loading your order…</h1><p id="sub" class="soft"></p></header>
+  <ol id="steps" aria-label="Order progress" hidden></ol>
+  <div id="map" role="img" aria-label="Map: restaurant, rider and your delivery point" hidden></div>
+  <p id="rider" hidden></p>
+  <details id="billbox" hidden><summary>Restaurant bill <span id="amount"></span></summary><div id="bill"></div></details>
+  <div id="actions" hidden><button id="save">Download bill</button> <span id="saved" class="soft" role="status"></span></div>
+</main>
+<script>/*LEAFLET_JS*/</script>
+<script>
+// Shown by Claude and other MCP apps after preview_order, place_order, track_order and cancel_order (MCP Apps protocol,
+// 2026-01-26). It only reads: the single tool it calls is track_order. Ordering still needs the user's yes in the chat.
+const $ = (id) => document.getElementById(id);
+const STEPS = [["PLACED", "Placed"], ["ACCEPTED", "Accepted"], ["PREPARING", "Cooking"], ["OUT_FOR_DELIVERY", "On the way"], ["DELIVERED", "Delivered"]];
+let order = null, canAsk = false, canSave = false, map = null, rider = null, trail = null, lastId = 0;
+const waiting = new Map();
+const post = (m) => parent.postMessage({ jsonrpc: "2.0", ...m }, "*");
+const ask = (method, params) => new Promise((ok, fail) => { waiting.set(++lastId, { ok, fail }); post({ id: lastId, method, params }); });
+const theme = (ctx) => { if (ctx && ctx.theme) document.documentElement.dataset.theme = ctx.theme; };
+
+addEventListener("message", (e) => {
+  const m = e.data;
+  if (e.source !== parent || !m || m.jsonrpc !== "2.0") return;
+  if (!m.method) { const w = waiting.get(m.id); waiting.delete(m.id); if (w) { if (m.error) w.fail(new Error(m.error.message)); else w.ok(m.result); } return; }
+  if (m.method === "ui/notifications/tool-result") show(m.params);
+  else if (m.method === "ui/notifications/host-context-changed") theme(m.params);
+  else if (m.id !== undefined) post({ id: m.id, result: {} }); // ping, teardown
+});
+
+const finished = () => !order || order.status === "DELIVERED" || order.status === "CANCELLED";
+const at = (status) => Date.parse(order.timeline.find((t) => t.status === status).at);
+// If this app can't ask the server again, the timeline that came with the order says where it should be by now.
+const status = () => canAsk || finished() ? order.status : order.timeline.filter((t) => Date.parse(t.at) <= Date.now()).pop().status;
+
+function show(result) {
+  let d = result.structuredContent;
+  if (!d) try { d = JSON.parse(result.content.find((c) => c.type === "text").text); } catch { d = null; }
+  if (!d || result.isError) { if (!order) $("title").textContent = (d && d.error) || "Nothing to show for this step."; return; }
+  const html = result._meta && result._meta["twiggy/bill_html"];
+  if (html) $("bill").innerHTML = html; // made by lib/bill.ts, which escapes every name
+  else { const pre = document.createElement("pre"); pre.textContent = d.bill; $("bill").replaceChildren(pre); }
+  $("billbox").hidden = false;
+  $("amount").textContent = d.payment_status === "cancelled" ? "" : `· ₹${d.amount_to_pay.toLocaleString("en-IN")}`;
+  const first = !order;
+  if (d.order_id) order = d;
+  else { $("title").textContent = "Check your bill"; $("sub").textContent = "Nothing is ordered until you say yes in the chat."; }
+  if (first) $("billbox").open = finished();
+  $("actions").hidden = !(canSave && d.order_id);
+  draw();
+}
+
+function draw() {
+  if (!order) return;
+  const s = status(), step = STEPS.findIndex(([id]) => id === s), end = at("DELIVERED"), leaves = at("OUT_FOR_DELIVERY");
+  const live = step >= 0 && step < 4;
+  // Delivery is eta_minutes + 3 of the demo's own (faster) minutes after placing.
+  const mins = Math.max(1, Math.ceil((end - Date.now()) / ((end - Date.parse(order.placed_at)) / (order.eta_minutes + 3))));
+  const title = s === "CANCELLED" ? "Order cancelled" : s === "DELIVERED" ? "Delivered. Enjoy!" : `Arriving in ${mins} min`;
+  if ($("title").textContent !== title) $("title").textContent = title;
+  $("sub").textContent = `${order.restaurant_name} · ${order.order_id}`;
+  $("steps").hidden = step < 0;
+  $("steps").replaceChildren(...STEPS.map(([, label], i) => {
+    const li = document.createElement("li"); li.textContent = label;
+    if (i <= step) li.className = "on";
+    if (i === step) li.setAttribute("aria-current", "step");
+    return li;
+  }));
+  $("map").hidden = $("rider").hidden = !(live && order.route);
+  if (!live || !order.route) return;
+  const a = [order.route.restaurant.lat, order.route.restaurant.lng], b = [order.route.deliver_to.lat, order.route.deliver_to.lng];
+  if (!map) {
+    const pin = (emoji, cls = "") => L.divIcon({ className: "", iconSize: [36, 36], iconAnchor: [18, 18], html: `<div class="pin ${cls}">${emoji}</div>` });
+    map = L.map("map", { scrollWheelZoom: false, zoomSnap: 0.25 });
+    L.tileLayer("__ORIGIN__/api/tiles/{z}/{x}/{y}", { minZoom: 5, maxZoom: 18, attribution: "&copy; OpenStreetMap contributors" }).addTo(map);
+    L.polyline([a, b], { color: "#8a8177", weight: 3, dashArray: "6 8" }).addTo(map);
+    trail = L.polyline([a, a], { color: "#ff6b35", weight: 5 }).addTo(map);
+    L.marker(a, { icon: pin("🍳") }).addTo(map);
+    L.marker(b, { icon: pin("🏠") }).addTo(map);
+    rider = L.marker(a, { icon: pin("🛵", "rider"), zIndexOffset: 1000 }).addTo(map);
+    map.fitBounds([a, b], { padding: [32, 32] });
+  }
+  const p = s === "OUT_FOR_DELIVERY" ? Math.min(1, Math.max(0, (Date.now() - leaves) / (end - leaves))) : 0;
+  const here = [a[0] + (b[0] - a[0]) * p, a[1] + (b[1] - a[1]) * p];
+  rider.setLatLng(here).setOpacity(s === "OUT_FOR_DELIVERY" ? 1 : 0); // still at the restaurant until then
+  trail.setLatLngs([a, here]);
+  $("rider").textContent = s === "OUT_FOR_DELIVERY" ? `🛵 Your rider is ${Math.max(0.1, map.distance(here, b) / 1000).toFixed(1)} km away`
+    : s === "PREPARING" ? "🍳 Cooking now. The rider leaves when it's ready." : "🧾 The restaurant is confirming your order.";
+}
+
+async function refresh() {
+  if (!canAsk || finished() || document.hidden) return;
+  try { show(await ask("tools/call", { name: "track_order", arguments: { order_id: order.order_id } })); } catch { /* try again next time */ }
+}
+
+$("save").onclick = async () => {
+  $("save").disabled = true;
+  try {
+    const r = await ask("ui/download-file", { contents: [{ type: "resource", resource: {
+      uri: `file:///Bill-${order.order_id}.html`, mimeType: "text/html",
+      text: `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Bill ${order.order_id}</title><body>${$("bill").innerHTML}</body></html>`,
+    } }] });
+    $("saved").textContent = r.isError ? "The download didn't finish." : "Open the file to print it or save it as a PDF.";
+  } catch { $("saved").textContent = "This app couldn't download the bill."; }
+  $("save").disabled = false;
+};
+
+(async () => {
+  const r = await ask("ui/initialize", { protocolVersion: "2026-01-26", appInfo: { name: "twiggy-order", version: "1.0.0" }, appCapabilities: {} });
+  canAsk = !!r.hostCapabilities?.serverTools; canSave = !!r.hostCapabilities?.downloadFile; theme(r.hostContext);
+  post({ method: "ui/notifications/initialized" });
+  const size = () => post({ method: "ui/notifications/size-changed", params: { width: document.documentElement.clientWidth, height: Math.ceil($("app").getBoundingClientRect().height) } });
+  new ResizeObserver(size).observe($("app"));
+  setInterval(draw, 1000);
+  setTimeout(refresh, 1500); // an old chat reopened later still shows today's status
+  setInterval(refresh, 15000);
+  document.addEventListener("visibilitychange", refresh);
+})();
+</script>
+</html>

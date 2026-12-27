@@ -2,10 +2,11 @@ import { createHash, randomBytes } from "node:crypto";
 import type { z } from "zod";
 import { q } from "./db";
 import { AppError } from "./api";
+import { billText } from "./bill";
 import { getUserById, type User } from "./auth";
 import { AddToCartInput, PAYMENT_METHODS, PreviewOrderInput, type AddToCart, type BrowseFilters, type SearchFilters, type SimilarFilters } from "./schemas";
 import {
-  billText, canCancel, cleanDescription, dishSimilarity, dishViolations, distanceKm, extraConfirmationReasons, istMonthStart,
+  canCancel, cleanDescription, dishSimilarity, dishViolations, distanceKm, extraConfirmationReasons, istMonthStart,
   normalizeAllergens, ORDER_STAGES, orderClock, strictestDiet, summarizeSpending, travelMinutes, type Diet,
   riderPosition, type StageAt,
 } from "./rules";
@@ -286,9 +287,10 @@ export async function previewOrder(user: User, choice: z.infer<typeof PreviewOrd
     payment_label: PAYMENT_LABELS[paymentMethod],
     tip,
     amount_to_pay: toPay,
+    restaurant_name: cart.restaurant.name, restaurant_city: cart.restaurant.city, customer_name: user.name || null, payment_status: "not_ordered" as const,
     bill: billText({
-      restaurant: `${cart.restaurant.name}, ${cart.restaurant.city}`, items: cart.items, total: cart.total, tip,
-      deliver_to: deliveryAddress(user), payment: PAYMENT_LABELS[paymentMethod], eta_minutes: cart.eta_minutes,
+      restaurant_name: cart.restaurant.name, restaurant_city: cart.restaurant.city, customer_name: user.name, items: cart.items, total: cart.total, tip,
+      deliver_to: deliveryAddress(user), payment_label: PAYMENT_LABELS[paymentMethod], payment_status: "not_ordered", eta_minutes: cart.eta_minutes,
     }),
     ask_user: questions ? `${questions} Or just say yes for ${asIs}.` : null,
     needs_extra_confirmation: reasons.length > 0,
@@ -452,7 +454,7 @@ export async function groupAdd(groupId: string, name: string, dishId: string, qu
 // ---------- Orders ----------
 
 export type OrderRow = {
-  id: string; restaurant_id: string; restaurant_name: string; items: { dish_id: string; name: string; qty: number; price: number }[];
+  id: string; restaurant_id: string; restaurant_name: string; restaurant_city: string; customer_name: string | null; items: { dish_id: string; name: string; qty: number; price: number }[];
   total: number; prep_minutes: number; travel_minutes: number; address: string; payment_method: keyof typeof PAYMENT_METHODS; placed_at: Date; cancelled_at: Date | null;
   tip: number; paid_at: Date | null; lat: number | null; lng: number | null; restaurant_lat: number; restaurant_lng: number; stage_at: StageAt | null;
 };
@@ -467,14 +469,14 @@ export function orderOut(o: OrderRow) {
   const home = o.lat != null && o.lng != null ? { lat: o.lat, lng: o.lng } : null;
   const leaves = times[3], arrives = times[4];
   const pos = home && status === "OUT_FOR_DELIVERY" ? riderPosition(shop, home, leaves, arrives, Date.now()) : null;
+  const facts = {
+    order_id: o.id, restaurant_name: o.restaurant_name, restaurant_city: o.restaurant_city, customer_name: o.customer_name || null, items: o.items,
+    total: o.total, tip: o.tip, deliver_to: o.address, payment_label: PAYMENT_LABELS[o.payment_method], placed_at: new Date(placed).toISOString(),
+    payment_status: o.cancelled_at ? "cancelled" as const : o.paid_at ? "paid" as const : "to_pay" as const,
+  };
   return {
-    order_id: o.id, status, restaurant_id: o.restaurant_id, restaurant_name: o.restaurant_name, items: o.items, total: o.total,
-    tip: o.tip, amount_to_pay: o.total + o.tip,
-    bill: billText({
-      restaurant: o.restaurant_name, items: o.items, total: o.total, tip: o.tip, deliver_to: o.address, order: { id: o.id, placed_at: new Date(placed).toISOString() },
-      payment: o.cancelled_at ? "cancelled, nothing to pay" : `${PAYMENT_LABELS[o.payment_method]}${o.paid_at ? ", paid" : ", pay the rider"}`,
-    }),
-    deliver_to: o.address, payment_method: o.payment_method, payment_label: PAYMENT_LABELS[o.payment_method], placed_at: new Date(placed).toISOString(), eta_minutes: o.prep_minutes + o.travel_minutes,
+    ...facts, bill: billText(facts), status, restaurant_id: o.restaurant_id, amount_to_pay: o.total + o.tip,
+    payment_method: o.payment_method, eta_minutes: o.prep_minutes + o.travel_minutes,
     estimated_delivery_at: at(4), can_cancel: canCancel(status),
     timeline: ORDER_STAGES.map((s, i) => ({ status: s, at: at(i) })),
     route: home ? { restaurant: shop, deliver_to: home } : null,
@@ -486,7 +488,7 @@ export function orderOut(o: OrderRow) {
   };
 }
 
-export const ORDER_SELECT = "SELECT o.*, r.name AS restaurant_name, r.lat AS restaurant_lat, r.lng AS restaurant_lng FROM orders o JOIN restaurants r ON r.id = o.restaurant_id";
+export const ORDER_SELECT = "SELECT o.*, r.name AS restaurant_name, r.city AS restaurant_city, (SELECT name FROM users WHERE id = o.user_id) AS customer_name, r.lat AS restaurant_lat, r.lng AS restaurant_lng FROM orders o JOIN restaurants r ON r.id = o.restaurant_id";
 
 export async function trackOrder(user: User, orderId?: string) {
   const [o] = orderId

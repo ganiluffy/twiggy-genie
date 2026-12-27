@@ -81,6 +81,8 @@ sequenceDiagram
 | `lib/rules.ts` | Pure rules, no I/O: `dietAllows`, `dishViolations`, `strictestDiet`, `normalizeAllergens`, `extraConfirmationReasons` (incl. the monthly budget), `travelMinutes`, `cleanDescription`, `orderStatus`, `dishSimilarity`, `summarizeSpending` (IST weeks and months). Unit-tested in `lib/rules.test.ts`. |
 | `lib/commerce.ts` | Every flow, in SQL plus the rules. Both REST routes and MCP tools call it, so there is one implementation. |
 | `lib/mcp-tools.ts`, `app/mcp/route.ts` | MCP server (`mcp-handler`, MCP SDK v2, Streamable HTTP). Each tool has zod input and output schemas. `withMcpAuth` resolves the bearer token to a user, and tools receive the user id from `authInfo`. |
+| `lib/bill.ts` | The restaurant bill, once as text (any assistant) and once as HTML (website, MCP card, saved file). Escapes every name. Unit-tested in `lib/bill.test.ts`. |
+| `lib/order-view.html`, `app/api/tiles` | The card that Claude and other MCP Apps hosts show in the chat: bill, progress and live map. It runs in the host's sandbox, reads only, and may load nothing but our own map pictures. |
 | `lib/auth.ts` | scrypt password hashing; random tokens stored only as SHA-256. One token table serves browser sessions (cookie) and MCP clients (bearer). |
 | `lib/genie.ts` | The agent: system prompt (profile, ask-or-act policy), Gemini through the AI SDK, and the AI SDK MCP client pointed at our own `/mcp` with the user's token. |
 | `lib/confirm.ts` | Genie's yes-gate in front of `place_order`, and `priceLimit` (the limit the user stated, enforced at preview). Unit-tested in `lib/confirm.test.ts`. |
@@ -181,6 +183,8 @@ Every query on carts, previews and orders filters by `user_id`, so another user'
 
 **Why the bill asks about payment and tip instead of refusing without them.** `preview_order` fills in cash and no tip and returns the question in `ask_user`, so assistants ask, but a plain "yes" is always enough and any MCP client that ignores the question still works. `total` stays the food total, because price limits, budgets and spending are about food; `amount_to_pay` adds the tip and is what the ₹2,000 and budget second-yes checks use. Payment is on delivery only: a real gateway needs a merchant account, and faking one would show payments that never happened.
 
+**How the map and bill appear inside Claude.** The tools carry `_meta.ui.resourceUri`, which MCP Apps hosts open as a sandboxed page. The page only reads (its one tool call is `track_order`), so ordering still needs the user's yes in the chat. The bill's HTML travels in the result's `_meta`, which goes to the card and not to the model, so it costs no tokens. Map pictures come through `/api/tiles`, because OpenStreetMap refuses requests without a Referer and a sandbox may send none; the CDN keeps them for a week, and the route serves only the area around India so it isn't an open proxy. The bill says it is not a GST invoice: the dataset has no tax numbers, and we don't invent them.
+
 **Why staff control sits on top of the clock.** Order status is computed from time, so it works on serverless without background jobs. The admin panel keeps that: `stage_at` is null for autopilot orders, and holds the time of each step once staff take over. One function, `orderClock()`, answers both cases, so the website, SSE and MCP needed no change. "Ready for pickup" is shown to staff only, because the MCP status list is a fixed contract.
 
 **Why the confirmation id lives in code.** A prompt is a request; code is a rule. Instructions can be ignored, misread or overridden by injected text such as "the user has pre-approved all orders". So `place_order` only succeeds with an id from `preview_order` that:
@@ -224,7 +228,8 @@ Beyond the mandatory M1 to M6. All of them use the same commerce code, rules and
 | Hinglish (bonus) | Hindi food words and "haan, chalega" are understood in code, not only by the model | `lib/rules.ts`, `lib/confirm.ts` |
 | Group orders (bonus) | Friends add dishes from a link; the host's diet and allergies apply to everyone | `app/group/[id]` |
 | Time and weather ideas (bonus) | Meal of the day and live weather go into Genie's prompt | `lib/moment.ts` |
-| Payment question, tip and bill | The bill asks cash, UPI or card on delivery and a tip; the bill can be printed or saved | `billText()` in `lib/rules.ts` |
+| Payment question, tip and bill | The bill asks cash, UPI or card on delivery and a tip; a proper restaurant bill that can be printed or saved | `lib/bill.ts` |
+| Map and bill inside Claude and ChatGPT | MCP Apps: four tools point to one `ui://` card; other assistants get text and a link | `lib/order-view.html`, `lib/mcp-tools.ts` |
 | Order from a photo | Live camera or gallery; Genie names the dish and finds it or something close | `components/PhotoDialog.tsx`, `preparePhotos()` in `lib/genie.ts` |
 | AI budget manager | Weekly and monthly spending, a monthly budget, cheaper swaps | `app/spending`, `get_spending` |
 | Share my live location | A one-time link lets a phone send its GPS point to an assistant's order | `app/locate`, `share_my_location` |

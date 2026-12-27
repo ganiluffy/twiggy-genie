@@ -149,7 +149,7 @@ async function adminPanelChecks(owner) {
   check("staff can't log in as a customer", (await rest("/api/auth/login", { method: "POST", body: JSON.stringify({ email, password }) })).status === 401);
   check("kitchen staff can't open other sections", (await Promise.all(["overview", "customers", "report", "staff", "activity"].map((x) => get(x, cook)))).every((r) => r.status === 403));
   const seen = (await get("orders?days=2", cook)).data.orders;
-  check("kitchen staff see only their restaurant, without names, addresses or prices", seen.length > 0 && seen.every((x) => x.restaurant_id === shop.id && x.customer === null && x.deliver_to === null && x.total === null && x.bill === null && x.tip === null && x.amount_to_pay === null && x.phone === null && x.email === null && x.items.every((i) => i.price === null)));
+  check("kitchen staff see only their restaurant, without names, addresses or prices", seen.length > 0 && seen.every((x) => x.restaurant_id === shop.id && x.customer === null && x.customer_name === null && x.deliver_to === null && x.total === null && x.bill === null && x.tip === null && x.amount_to_pay === null && x.phone === null && x.email === null && x.items.every((i) => i.price === null)));
   check("kitchen staff can't touch another restaurant's order", (await act(order.data.order_id, "start", {}, cook)).status === 403);
   check("kitchen staff can't cancel or send out", (await act(o.order_id, "cancel", { text: "x" }, cook)).status === 403);
   const cooked = [await act(o.order_id, "start", {}, cook), await act(o.order_id, "add_time", { minutes: 5 }, cook), await act(o.order_id, "ready", {}, cook)];
@@ -330,12 +330,22 @@ console.log("Checkout: delivery address and payment");
   check("no payment or tip given: the assistant is told to ask", /cash, UPI or card/.test(cash.data.ask_user) && /tip/.test(cash.data.ask_user) && cash.data.tip === 0 && cash.data.amount_to_pay === cash.data.total);
   await call(u, "add_to_cart", { dish_id: safe.id, quantity: 2 });
   const tipped = await call(u, "preview_order", { payment_method: "card", tip: 30 });
-  check("a tip is added on top of the food total", tipped.data.ask_user === null && tipped.data.amount_to_pay === tipped.data.total + 30 && tipped.data.bill.includes("Rider tip: ₹30"));
+  check("a tip is added on top of the food total", tipped.data.ask_user === null && tipped.data.amount_to_pay === tipped.data.total + 30 && /Rider tip +₹30\n/.test(tipped.data.bill));
   let badTip = 0;
   for (const tip of [-5, 501, 2.5]) try { if (!(await call(u, "preview_order", { tip })).ok) badTip++; } catch { badTip++; }
   check("negative, huge and fractional tips refused", badTip === 3);
   const paid = await call(u, "place_order", { confirmation_id: tipped.data.confirmation_id });
   check("the order keeps the tip and returns the final bill", paid.data.tip === 30 && paid.data.amount_to_pay === paid.data.total + 30 && paid.data.bill.includes(paid.data.order_id) && /Card on delivery/.test(paid.data.bill));
+
+  // The card with the bill and live map that Claude and other MCP apps show in the chat.
+  const listed = (await mcp(u, "tools/list")).result.tools, uri = "ui://twiggy/order.html";
+  const withCard = listed.filter((t) => t._meta?.ui?.resourceUri === uri).map((t) => t.name).sort();
+  check("bill and tracking tools open the order card", withCard.join() === "cancel_order,place_order,preview_order,track_order");
+  const [card] = (await mcp(u, "resources/read", { uri })).result.contents;
+  check("the order card is an MCP app that may only load our own map pictures", card.mimeType === "text/html;profile=mcp-app" && card.text.includes("leaflet") && !card.text.includes("__ORIGIN__") && card._meta.ui.csp.resourceDomains.join() === new URL(BASE).origin);
+  const raw = (await mcp(u, "tools/call", { name: "track_order", arguments: { order_id: paid.data.order_id } })).result;
+  check("the card gets the bill, the model's text doesn't get its HTML", raw._meta["twiggy/bill_html"].includes(paid.data.order_id) && !raw.content[0].text.includes("<div") && raw.structuredContent.route !== null && raw.structuredContent.track_url.endsWith("/orders"));
+  check("map pictures load without a referrer, India only", (await fetch(`${BASE}/api/tiles/12/2931/1898`)).headers.get("content-type") === "image/png" && (await fetch(`${BASE}/api/tiles/12/2048/1362`)).status === 404 && (await fetch(`${BASE}/api/tiles/12/a/1`)).status === 400);
   check("spending counts food, not tips", (await call(u, "get_spending")).data.this_month === placed.data.total + paid.data.total);
   const edge = await evalToken({ diet: "veg", allergens: [], city: "Bengaluru", budget: safe.price });
   await call(edge, "add_to_cart", { dish_id: safe.id, quantity: 1 });
