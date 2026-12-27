@@ -7,7 +7,7 @@ import { withFallbacks } from "./fallback";
 import { currentWeather, mealOfDay } from "./moment";
 
 // Comma-separated list: the first is used, the rest are fallbacks (read at call time).
-export const genieModelId = () => process.env.GENIE_MODEL || "gemini-3.5-flash-lite,gemini-3.6-flash,gemini-3.8-flash,gemini-3.1-flash-lite";
+export const genieModelId = () => process.env.GENIE_MODEL || "gemini-3.1-flash-lite,gemini-3.5-flash-lite,gemini-3.6-flash,gemini-3.8-flash";
 
 // GOOGLE_GENERATIVE_AI_API_KEY may hold several comma-separated keys. Each request starts at the next key
 // (round robin, so the load is shared), and when a key is out of quota or busy the chain moves on to the
@@ -174,8 +174,8 @@ export async function runGenie(opts: { user: User; token: string; mcpUrl: string
       tools,
       stopWhen: isStepCount(MAX_STEPS),
       temperature: 0.2,
-      maxRetries: 1,
-      timeout: { totalMs: 55_000, firstChunkMs: 20_000 }, // a busy model fails fast instead of hanging
+      maxRetries: 3, // every key over its per-minute limit: wait 2, 4, 8 s and go through the chain again
+      timeout: { totalMs: 55_000 }, // a silent model is skipped after 8 s in withFallbacks()
       onEnd: () => mcp.close(),
       onError: () => mcp.close(),
     });

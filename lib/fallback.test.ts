@@ -30,3 +30,23 @@ test("uses the first model when it works", async () => {
   const result = streamText({ model: withFallbacks([says("first"), says("second")]), prompt: "hi", maxRetries: 0 });
   assert.equal(await result.text, "first");
 });
+
+// Google sometimes accepts a request and then says nothing: seen live as a blank reply after 55 seconds.
+const silent = () => new MockLanguageModelV4({ doStream: () => new Promise(() => {}) });
+const silentStream = () => new MockLanguageModelV4({
+  doStream: async () => ({ stream: new ReadableStream({ start: (c) => c.enqueue({ type: "stream-start", warnings: [] }) }) }),
+});
+
+test("moves on when a model stays silent, before or after opening the stream", async () => {
+  const result = streamText({ model: withFallbacks([silent(), silentStream(), says("from third")], 30), prompt: "hi", maxRetries: 0 });
+  assert.equal(await result.text, "from third");
+});
+
+test("a user who leaves stops the chain", async () => {
+  const third = says("from second");
+  const stop = new AbortController();
+  const result = streamText({ model: withFallbacks([silent(), third], 5_000), prompt: "hi", maxRetries: 0, abortSignal: stop.signal, onError: () => {} });
+  setTimeout(() => stop.abort(), 20);
+  await result.consumeStream();
+  assert.equal(third.doStreamCalls.length, 0);
+});
