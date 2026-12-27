@@ -1,7 +1,7 @@
 // Genie's own "did the user really say yes?" check, in code. It sits in front of place_order,
 // on top of the server's confirmation id, so even a confused model cannot order on its own.
 
-type Part = { type: string; toolName?: string; state?: string; output?: unknown; text?: string };
+type Part = { type: string; toolName?: string; state?: string; output?: unknown; errorText?: string; text?: string };
 type Msg = { role: string; parts: Part[] };
 
 const YES = /^\s*(yes|yeah|yep|yup|y|sure|ok(ay)?|confirm(ed)?|go ahead|place( it| the order)?|order it|do it|haan?|haanji|ji( haan)?|theek hai|thik hai|thik h|kar do|order kar do|karo|chalega|bilkul|pakka|done)\b/i;
@@ -70,6 +70,15 @@ export function confirmationGate(
 const LIMIT = /(?:under|below|less than|within|upto|up to|max(?:imum)?|budget(?: of| is)?)\s*(?:rs\.?|₹|inr)?\s*(\d{2,5})(?!\s*(?:min|mins|minutes|km|\d))|(?:rs\.?|₹)?\s*(\d{2,5})\s*(?:ke andar|tak|se kam)/gi;
 const NO_LIMIT = /\b(no (price )?limit|any price|forget the (price|limit|budget)|price doesn'?t matter|raise (it|the limit)|increase (it|the limit)|go over|over is (fine|ok))\b/i;
 
+export const overLimit = (total: number, limit: number) =>
+  `Blocked by Genie: the cart total ₹${total} is above the user's limit of ₹${limit}. Change the cart to fit the limit. If it can't fit, or the user asked for this quantity, ask one yes/no question: is ₹${total} OK? A plain yes allows it; then call preview_order again.`;
+
+// The total Genie was last refused for in this message, unless a bill was shown after it.
+function blockedTotal(m?: Msg): number | null {
+  const last = m?.parts.findLast((p) => toolName(p) === "preview_order");
+  return Number(last?.state === "output-error" && last.errorText?.match(/cart total ₹(\d+) is above the user's limit/)?.[1]) || null;
+}
+
 export function priceLimit(messages: Msg[]): number | null {
   for (let i = messages.length - 1; i >= 0; i--) {
     // A limit belongs to one order: stop at the last order that was placed.
@@ -79,6 +88,9 @@ export function priceLimit(messages: Msg[]): number | null {
     const found = [...text.matchAll(LIMIT)].map((m) => Number(m[1] ?? m[2]));
     if (found.length) return found[found.length - 1];
     if (NO_LIMIT.test(text)) return null;
+    // "Yes" to "that comes to ₹544, above your ₹300, is that OK?" raises the limit to exactly that amount.
+    const asked = isAffirmative(text) ? blockedTotal(messages[i - 1]) : null;
+    if (asked) return asked;
   }
   return null;
 }

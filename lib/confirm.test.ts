@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { confirmationGate, differsFromBill, isAffirmative, priceLimit } from "./confirm.ts";
+import { confirmationGate, differsFromBill, isAffirmative, overLimit, priceLimit } from "./confirm.ts";
 
 const user = (text: string) => ({ role: "user", parts: [{ type: "text", text }] });
 const preview = (id: string) => ({
@@ -68,6 +68,12 @@ test("price limit comes from the user's latest stated limit", () => {
   assert.equal(priceLimit([user("under 150"), user("no limit, just get me something")]), null);
   assert.equal(priceLimit([user("biryani in under 30 minutes")]), null);
   assert.equal(priceLimit([user("make it two")]), null);
+  // "make it two" goes over: only a real yes raises the limit, and only to the amount Genie asked about.
+  const blocked = { role: "assistant", parts: [{ type: "dynamic-tool", toolName: "preview_order", state: "output-error", errorText: overLimit(544, 300) }] };
+  assert.equal(priceLimit([user("under 300"), user("make it two"), blocked, user("yes")]), 544);
+  assert.equal(priceLimit([user("under 300"), user("make it two"), blocked, user("yes"), user("make it three")]), 544);
+  assert.equal(priceLimit([user("under 300"), user("make it two"), blocked, user("You choose the best option for me.")]), 300);
+  assert.equal(priceLimit([user("under 300"), user("make it two"), blocked, user("no, keep one")]), 300);
   assert.equal(priceLimit([user("under 150"), user("ok raise it")]), null);
   const placed = { role: "assistant", parts: [{ type: "dynamic-tool", toolName: "place_order", state: "output-available", output: {} }] };
   assert.equal(priceLimit([user("under 150"), placed, user("my usual please")]), null);

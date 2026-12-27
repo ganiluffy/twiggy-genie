@@ -2,7 +2,7 @@ import { createMCPClient } from "@ai-sdk/mcp";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { convertToModelMessages, isStepCount, streamText, type LanguageModel, type ToolSet, type UIMessage } from "ai";
 import type { User } from "./auth";
-import { confirmationGate, priceLimit } from "./confirm";
+import { confirmationGate, overLimit, priceLimit } from "./confirm";
 import { withFallbacks } from "./fallback";
 import { currentWeather, mealOfDay } from "./moment";
 
@@ -130,7 +130,7 @@ function guardTools(tools: ToolSet, history: UIMessage[]): ToolSet {
         const limit = priceLimit(history);
         const total = (res as { structuredContent?: { total?: number } })?.structuredContent?.total;
         if (limit != null && total != null && total > limit) {
-          throw new Error(`Blocked by Genie: the cart total ₹${total} is above the user's limit of ₹${limit}. Change the cart to fit the limit, or tell the user nothing fits and ask whether to raise it.`);
+          throw new Error(overLimit(total, limit));
         }
         return res;
       },

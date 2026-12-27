@@ -23,7 +23,7 @@ Also: phone number login with a one-time code (`/login`), every order with live 
 
 - **Customer:** open `/login`, enter any 10-digit mobile number (for example `9000000001`) and pick a city and diet. Demo mode shows the 6-digit code on screen, so no SMS is needed. Or sign up with email and password.
 - **MCP / automated tests:** `POST /api/eval/token` (see [Get a test token](#get-a-test-token)) returns a bearer token for a fresh user with any profile.
-- **Admin (`/admin/login`):** the admin email and password are given in the submission form, not in this public repo, because the admin sees every customer's orders. Step-by-step with screenshots: [How to use the admin login](#how-to-use-the-admin-login).
+- **Admin (`/admin/login`):** the live login is not published here, because it controls the live restaurants and shows every customer's orders. To try the panel, run the app locally with your own `ADMIN_EMAIL` and `ADMIN_PASSWORD`. Steps and screenshots: [How to use the admin login](#how-to-use-the-admin-login).
 
 ## The app in short
 
@@ -268,6 +268,7 @@ Run 3 is the latest complete run. After its one failure was fixed, all five "des
 - **Search loop (#20, #34, "a dessert under ₹150").** Mumbai and Hyderabad have no vegetarian dessert without tree nuts, so the model kept re-searching (8 to 12 calls), hit the step limit and replied with nothing. Telling it "don't call tools now" didn't work: this model called a tool anyway. **Change, in code:** Genie's `search_restaurants` wrapper refuses after 3 searches per turn with "search limit reached: tell the user what's unavailable and offer the closest option". The model reads that like any tool result and answers. Result: #20 now offers Pani Puri at ₹136 instead of an empty reply.
 - **Price limit ignored after "you choose" (#34).** With no dish under ₹150 in Hyderabad, Genie ordered a ₹272 item once the simulated user said "you choose". **Change:** the prompt now treats a price the user states as a hard limit for the whole order.
 - **Price limit forgotten across turns (#34, run 3), the one constraint violation.** The user said "a dessert under 150" in turn 1; by turn 3, after two "you choose", the model ordered a ₹272 Idli Sambar. The prompt rule from run 1 was not enough. **Change, in code:** `priceLimit()` in `lib/confirm.ts` reads the latest limit the user stated in this order ("under 150", "below ₹300", "300 ke andar"; not "under 30 minutes"), and Genie's `preview_order` wrapper refuses to show a bill above it. The model then says nothing fits and asks to raise the limit. Saying a new limit, or "no limit", changes it; placing an order resets it. Unit-tested in `lib/confirm.test.ts`. Same lesson as the confirmation id: a rule that must hold goes in code, not in the prompt.
+- **Stuck after "yes" to a higher price (found by hand on the live site, not by the evals).** "Under ₹300", then "make it two" comes to ₹544. Genie asked whether to raise the limit, but the guard above read only numbers and phrases like "raise it", so a plain "yes" was blocked again. **Change, in code:** a yes right after that question raises the limit to exactly the amount asked about (₹544, not unlimited). "You choose" still doesn't raise it, and the bill still needs its own yes. Unit-tested.
 - **Grader missed a correct refusal.** After that fix, #34 replied "we don't have any items under ₹150 … would you like to raise your budget?", which is right, but the harness's "explained why" check didn't know the phrase "don't have any". The regex in `scripts/eval.mts` was widened.
 - **Quantity dropped (#5, "10 paneer biryanis").** Pune has no paneer biryani; Genie substituted correctly but ordered 1, not 10, so the ₹2,000 second confirmation never triggered. **Change:** prompt rule to keep requested quantities when substituting. #5 passes in run 2, including the second "yes" above ₹2,000.
 - **Provider outages counted as agent failures.** 10 of 40 run-1 errors were Google "high demand" or quota errors. **Changes:** Genie now chains models (`GENIE_MODEL` is a comma-separated list, `lib/fallback.ts`), stops after a 55 s timeout instead of hanging, and the eval retries an intent once and stops early when the key is out of quota.
@@ -313,7 +314,7 @@ Safety: the link is a random 96-bit id and the only key; the public page never s
 ### How to use the admin login
 
 1. Open **https://twiggy-genie-iota-kohl.vercel.app/admin/login** (locally: `http://localhost:3000/admin/login`).
-2. Enter the **admin email** and **password**. On the live app they come with the submission form. When you run it yourself, they are the `ADMIN_EMAIL` and `ADMIN_PASSWORD` you set in `.env.local` or on Vercel (12+ characters).
+2. Enter the **admin email** and **password**. The live ones are private. When you run it yourself, they are the `ADMIN_EMAIL` and `ADMIN_PASSWORD` you set in `.env.local` or on Vercel (12+ characters).
 3. Click **Sign in as admin**. Customer phone codes and customer passwords don't work here, and the admin email can't sign in at `/login`.
 
    <img src="docs/admin-login.png" alt="Twiggy admin sign-in page with admin email and password fields" width="640">
