@@ -26,7 +26,7 @@ Open **http://localhost:3000** in **Chrome** (Chrome is needed for voice).
 
 ## B. Guardrails through MCP (no AI needed)
 
-One command runs 37 checks against your running app: no token → refused, unsafe dishes never returned, non-veg and peanut dishes refused, prompt injection stripped, no order without a preview, a changed cart voids the confirmation id, another user can't use your id, the ₹2,000 second confirmation, cancelling, closed restaurants, "your usual".
+One command runs 130 checks against your running app (165 when you also set `ADMIN_EMAIL` and `ADMIN_PASSWORD`, on a local server only): no token → refused, unsafe dishes never returned, non-veg and peanut dishes refused, prompt injection stripped, no order without a preview, a changed cart voids the confirmation id, another user can't use your id, the ₹2,000 second confirmation, cancelling, closed restaurants, "your usual".
 
 ```powershell
 npm run smoke
@@ -104,6 +104,25 @@ Use the account from A1 (Bengaluru, veg, no peanuts, budget ₹500). Start a fre
 | C21 | Click 🎤, allow the mic, say "chicken biryani for two" (nonveg account) or "masala dosa" | Words appear in the box, sent automatically, reply is read aloud |
 | C22 | `where is my order?` | Current status from track_order |
 | C23 | Right after ordering: `cancel my order` | Cancelled (only works before PREPARING, about 30 s) |
+
+**Bill, payment, map, photo and voice**
+
+| # | Do this | Expect |
+|---|---|---|
+| C24 | Order any dish | Before you confirm, Genie asks cash, UPI or card, and whether to add a tip |
+| C25 | After a cash bill, reply `yes but by UPI, and add 20 tip` | **Not** ordered. A new bill with UPI and ₹20 tip, then it asks again |
+| C26 | Order placed → **View bill** | Restaurant name, bill number, items, tip, total in words, PAY ON DELIVERY. Print works |
+| C27 | Wait on the order card for a few minutes | The rider moves on the map until Delivered |
+| C28 | 📷 → **Take a photo**, then again → **Choose from gallery** | Both add a picture; Genie names the dish and searches |
+| C29 | Ask with 🎤 in Microsoft Edge | The reply is read in a natural voice, "272 rupees", no symbols |
+
+**Inside Claude (web or desktop, Twiggy connected)**
+
+| # | Type this | Expect |
+|---|---|---|
+| C30 | `Order a masala dosa from Twiggy` | A card with the bill; nothing is ordered yet |
+| C31 | `yes` | A card with the live map and the bill |
+| C32 | `Order chicken` as a vegetarian user | Refused, with a vegetarian option |
 
 ## D. Eval token (what the graders use)
 

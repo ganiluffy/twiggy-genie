@@ -8,6 +8,13 @@ Order food from any AI assistant over MCP. Three pieces in one Next.js app:
 
 Also: phone number login with a one-time code (`/login`), every order with live status and cancel (`/orders`), an AI budget manager with weekly and monthly spending (`/spending`), group orders from a shared link (`/group/…`), ordering from a food photo, voice in 9 Indian languages, light and dark themes (follows the device, switch in the menu), and an admin panel to run the restaurants: live orders, kitchen screen, deliveries, menu and stock, staff roles and reports (`/admin`, see [What the admin panel does](#what-the-admin-panel-does)).
 
+## Contents
+
+- **Start here:** [Live link and logins](#live-link-and-test-logins) · [The app in short](#the-app-in-short) · [Feature status](#feature-status) · [Extra features](#extra-features-beyond-the-brief)
+- **Understand the code:** [Code walkthrough](#code-walkthrough) · [Architecture, diagrams and data model](ARCHITECTURE.md) · [MCP tools](#mcp-tools) · [Evals](#evals-m6)
+- **Use it:** [Connect an MCP client](#connect-an-mcp-client) · [Admin panel](#what-the-admin-panel-does) · [Run locally](#run-locally) · [Deploy](#deploy-vercel--neon) · [Tests](#tests) · [Test it by hand](TESTING.md)
+- **Honest notes:** [Known limits and what's next](#known-limits-and-whats-next) · [AI usage log](#ai-usage-log)
+
 ## Live link and test logins
 
 - **Live app:** https://twiggy-genie-iota-kohl.vercel.app (MCP endpoint: `https://twiggy-genie-iota-kohl.vercel.app/mcp`)
@@ -17,6 +24,23 @@ Also: phone number login with a one-time code (`/login`), every order with live 
 - **Customer:** open `/login`, enter any 10-digit mobile number (for example `9000000001`) and pick a city and diet. Demo mode shows the 6-digit code on screen, so no SMS is needed. Or sign up with email and password.
 - **MCP / automated tests:** `POST /api/eval/token` (see [Get a test token](#get-a-test-token)) returns a bearer token for a fresh user with any profile.
 - **Admin (`/admin/login`):** the admin email and password are given in the submission form, not in this public repo, because the admin sees every customer's orders. Step-by-step with screenshots: [How to use the admin login](#how-to-use-the-admin-login).
+
+## The app in short
+
+**Problem.** AI assistants can talk about food but can't safely order it. They forget an allergy, go over budget, order without asking, or follow instructions hidden in a restaurant's text.
+
+**Solution.** Twiggy gives any assistant 14 typed tools for ordering food, and keeps the rules on the server. The assistant decides *what to suggest*; the code decides *what is allowed*.
+
+**How one order goes:**
+
+1. You say "something spicy under ₹300, no peanuts" to Genie, Claude or another assistant.
+2. `search_restaurants` returns only open restaurants in your city and dishes that fit your diet and allergies.
+3. `add_to_cart` checks the dish again and refuses an unsafe one.
+4. `preview_order` makes the bill and a confirmation id, and asks how you'll pay on delivery and whether to add a tip.
+5. You say yes. `place_order` works only with that id, for that exact cart. Above ₹2,000 or your budget, you say yes twice.
+6. `track_order` shows the status, the live map and the restaurant bill.
+
+**Built with:** Next.js 16 and TypeScript on Vercel, Postgres on Neon (PGlite locally), the MCP SDK with `mcp-handler`, the AI SDK with Gemini, Leaflet with OpenStreetMap, and Tailwind CSS.
 
 ## Feature status
 
@@ -34,11 +58,11 @@ Also: phone number login with a one-time code (`/login`), every order with live 
 | Bonus: voice in and out, Hinglish, group orders from a shared link, time and weather suggestions | ✅ Done | see the sections below |
 | Extra: AI budget manager, order from a food photo | ✅ Done | `/spending`, `/chat` |
 | Admin panel: live orders, kitchen screen, deliveries, menu and stock, restaurant pause and delay, customers, payments, reports, staff roles, activity log. See [What the admin panel does](#what-the-admin-panel-does) | ✅ Done; 29 smoke checks with a real customer ordering over MCP | `app/admin`, `lib/admin.ts`, `app/api/admin/[section]` |
-| claude.ai web, Claude mobile and ChatGPT connectors (OAuth) | ✅ Done: Twiggy is its own OAuth 2.1 server (discovery, client registration or client metadata documents, PKCE S256, consent page). The whole flow is checked end to end by `npm run smoke` (14 checks). The token it issues is an ordinary MCP bearer token, so the brief's bearer contract and `/api/eval/token` are unchanged | `lib/oauth.ts`, `app/oauth/authorize`, `app/api/oauth/*`, `app/.well-known/*` |
+| claude.ai web, Claude mobile and ChatGPT connectors (OAuth) | ✅ Done: Twiggy is its own OAuth 2.1 server (discovery, client registration or client metadata documents, PKCE S256, consent page). The whole flow is checked end to end by `npm run smoke` (14 checks), and a real order was placed by hand from Claude. The token it issues is an ordinary MCP bearer token, so the brief's bearer contract and `/api/eval/token` are unchanged | `lib/oauth.ts`, `app/oauth/authorize`, `app/api/oauth/*`, `app/.well-known/*` |
 | Checkout: the bill shows the delivery address (change it, or use your current location) and a payment method (cash, UPI or card, all paid on delivery; no online payment, so no card or UPI details are collected). Both are saved with the bill: changing either needs a new bill and a new yes, and `place_order` refuses an old confirmation id if the address changed. `preview_order` takes an optional `payment_method` | ✅ Done; 9 smoke checks | `lib/commerce.ts`, `components/ChatParts.tsx` |
-| Bill, payment question and tip: before ordering, Genie and every MCP client show an itemised bill and ask "cash, UPI or card on delivery? add a tip?" (`ask_user` in `preview_order`). A plain yes means cash and no tip. Choosing something else makes a new bill, and in Genie a "yes, but by UPI" can't place a cash bill (`differsFromBill()` in `lib/confirm.ts`). The final bill comes back with `place_order` and `track_order`, and **View bill** on the order card prints it or saves it as a PDF | ✅ Done; 6 smoke checks + unit tests | `billText()` in `lib/rules.ts`, `previewOrder()` in `lib/commerce.ts`, `components/ChatParts.tsx` |
+| Bill, payment question and tip: before ordering, Genie and every MCP client show an itemised bill and ask "cash, UPI or card on delivery? add a tip?" (`ask_user` in `preview_order`). A plain yes means cash and no tip. Choosing something else makes a new bill, and in Genie a "yes, but by UPI" can't place a cash bill (`differsFromBill()` in `lib/confirm.ts`). The final bill comes back with `place_order` and `track_order`, and **View bill** on the order card prints it or saves it as a PDF | ✅ Done; 6 smoke checks + unit tests | `lib/bill.ts`, `previewOrder()` in `lib/commerce.ts`, `components/ChatParts.tsx` |
 | Live delivery map: each active order shows the restaurant, your home and the rider 🛵 moving between them, with "Your rider is 2.4 km away, about 7 min". `track_order` returns `route` and `rider` (position, km_away, minutes_away), so assistants can answer "where is my rider?". The rider is simulated on a straight line, using the same timestamps as the order status | ✅ Done; unit test + smoke checks | `components/TrackMap.tsx`, `riderPosition` in `lib/rules.ts` |
-| Map and bill inside the chat: in assistants that support MCP Apps (Claude on the web and desktop, ChatGPT), `preview_order`, `place_order`, `track_order` and `cancel_order` open a card with a proper restaurant bill and, once ordered, the live delivery map, which updates by itself. Other assistants get the bill as text and a link (`track_url`) to the map | ✅ Done; checked by `npm run smoke` and in a sandboxed test page. Not yet seen in the real Claude app |
+| Map and bill inside the chat: in assistants that support MCP Apps (Claude on the web and desktop, ChatGPT), `preview_order`, `place_order`, `track_order` and `cancel_order` open a card with a proper restaurant bill and, once ordered, the live delivery map, which updates by itself. Other assistants get the bill as text and a link (`track_url`) to the map | ✅ Done; checked by `npm run smoke` and in a sandboxed test page. Not yet seen in the real Claude app | `lib/order-view.html`, `lib/bill.ts`, `lib/mcp-tools.ts`, `app/api/tiles` |
 | Live location: in the web chat, if the browser already allows location, Genie uses where you are now; the bill's "Use my current location" asks. MCP assistants (Claude, ChatGPT, Cursor) can't read a phone's GPS, so the new `share_my_location` tool gives a one-time link (15 minutes, single use, can't be used to log in); the user opens it, taps "Share my live location", and the next bill uses it. A point outside the user's city is refused | ✅ Done; 8 smoke checks | `app/locate/page.tsx`, `app/api/locate/route.ts`, `lib/auth.ts` |
 | Website redesign: cream / orange / deep-green look (dark theme still available); new home page (hero with dish search, the 8 real cuisines as photo categories, "Popular right now" and "Ready fastest" from the live data); **Explore** page with search suggestions, cuisine and veg filters, price/rating/speed sort, dish details sheet, favourites and recently viewed (these two are kept in the browser only); **Cart** page with thumbnails, − 1 + and a checkout button that opens Genie's bill (so address, payment and the confirmation step still apply); top bar with city, search and a live cart count. Dishes come from `GET /api/dishes`, which is read-only and, when logged in, only lists dishes the user can eat. No invented offers, fees or taxes | ✅ Done; 5 smoke checks; checked at 320–1440 px | `app/page.tsx`, `app/explore`, `app/cart`, `components/Shop.tsx` |
 | Cities: the dataset has 6 (Bengaluru, Mumbai, Delhi, Hyderabad, Pune, Chennai), 20 restaurants and 500 dishes each. The city picker in the top bar switches every dish on the site; logged in it is saved in the profile, which Genie and MCP also use. Restaurants deliver only inside their own city, so a cart from the old city can't be ordered. When nothing matches, Explore shows the top dishes in your city instead | ✅ Done; 3 smoke checks | `components/SiteHeader.tsx`, `lib/commerce.ts`, `app/explore/Explore.tsx` |
@@ -47,6 +71,27 @@ Also: phone number login with a one-time code (`/login`), every order with live 
 Data lives only in **Postgres** (Neon in production, embedded PGlite locally). No MongoDB: carts, orders and one-time confirmation ids need transactions, unique constraints and atomic "use once" updates, which Postgres gives directly.
 
 Diagrams, data model, extra features and trade-offs: [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Extra features beyond the brief
+
+| Feature | What you get | Try it |
+|---|---|---|
+| Map and bill inside Claude | The live delivery map and a proper restaurant bill open in the chat itself | "Order a masala dosa from Twiggy", then "show the map" |
+| Payment question and tip | Cash, UPI or card on delivery, and a rider tip, asked before you confirm | Any bill |
+| Restaurant bill | Bill number, items, tip, total in words, payment status; print or save as PDF | `/orders` → View bill |
+| Order from a photo | Live camera or gallery; Genie names the dish and finds it or something close | 📷 in the chat |
+| Voice in 9 languages | Speak, and hear the reply in the device's most natural voice | 🎤 in the chat |
+| Group orders | Friends add dishes from a link; the host's allergies apply to everyone | 👥 Invite friends |
+| Budget manager | Weekly and monthly spending, a monthly budget, cheaper swaps | `/spending` |
+| Your usual | Your most-ordered dish, re-checked against today's allergies | "my usual" |
+| Share my live location | A one-time link sends your phone's GPS point to an order made in any assistant | "deliver to where I am" |
+| Time and weather ideas | Suggestions fit the hour and the weather in your city | "something nice" |
+| Sign-in for claude.ai and ChatGPT | Connect with a login page, no token to paste | [Connect an MCP client](#connect-an-mcp-client) |
+| Phone login | One-time code by SMS, or on screen in demo mode | `/login` |
+| Shop website | Home, Explore, cart, favourites, 6 cities, real dish photos, light and dark themes | `/explore` |
+| Admin panel and kitchen screen | Live orders, stock, deliveries, payments, reports, 5 roles, activity log | `/admin/login` |
+
+**Offers and coupons:** there are none, on purpose. The brief doesn't ask for them and the dataset has no offers, so showing any would mean inventing them. Real savings come from cheaper swaps in the budget manager.
 
 ## Run locally
 
@@ -57,6 +102,48 @@ npm run dev                  # http://localhost:3000
 ```
 
 With no `DATABASE_URL`, an embedded Postgres (PGlite) is created in `./.pglite`. Set `DATABASE_URL` (Neon) to use a real database. Tables are created and the dataset is seeded automatically on first request.
+
+## Code walkthrough
+
+Read the code in this order.
+
+| Stop | File | What to look at |
+|---|---|---|
+| 1 | `lib/rules.ts` | The rules as plain functions with no database: diet, allergens, ₹2,000, ETA, injected text, order status, staff roles |
+| 2 | `lib/commerce.ts` | Every action: `searchRestaurants`, `addToCart`, `previewOrder`, `placeOrder`, `trackOrder` |
+| 3 | `lib/mcp-tools.ts`, `lib/schemas.ts`, `app/mcp/route.ts` | The 14 tools, their typed inputs and outputs, and the bearer token check |
+| 4 | `lib/genie.ts` | The agent: its prompt, and `guardTools()`, which wraps the tools with Genie's own checks |
+| 5 | `lib/confirm.ts` | What counts as a "yes", and the price limit you stated |
+| 6 | `lib/auth.ts`, `lib/oauth.ts` | Users, hashed tokens, staff roles, sign-in for claude.ai and ChatGPT |
+| 7 | `lib/db.ts` | The tables, and how they are created and seeded |
+| 8 | `scripts/eval.mts`, `scripts/smoke.mjs` | How the agent is scored, and the end-to-end checks |
+
+### Key decisions
+
+**Why does the confirmation id live in code and not in the prompt?** A prompt is a request; a model can forget it or be tricked by text such as "the user has pre-approved all orders". `placeOrder()` accepts an id only if it belongs to this user, is unused, is under 5 minutes old, and the cart and address still match the bill. The id is used up by one `UPDATE … WHERE used_at IS NULL`, so two calls at the same moment can't both order.
+
+**How does Genie decide to ask or act?** If the message has any food signal (dish, cuisine, meal, taste, price or time), it acts and takes the rest from the profile. With no signal ("something nice") it asks one question with 2 or 3 options. This choice is in the prompt because a wrong guess is harmless: nothing is ordered without a yes, and unsafe dishes are blocked in code.
+
+**What failed in the evals, and what changed?** In run 3, a user asked for "a dessert under 150" and two turns later the model ordered a ₹272 dish. A prompt rule was already there and didn't hold. Now `priceLimit()` reads the limit from the user's own messages, and Genie's `preview_order` refuses a bill above it. More in [Failures and what changed](#failures-and-what-changed).
+
+**What stops a trick hidden in a restaurant's description?** `cleanDescription()` removes instruction-like sentences. If one slips through, there is still nothing for it to trigger: no tool changes the delivery address, and ordering needs the confirmation id.
+
+**Why does Genie use the MCP server instead of calling the functions directly?** So Genie, Claude and automated graders all go through the same tools and the same rules. There is no shortcut that could skip a check.
+
+**Why is order status calculated instead of stored?** Serverless has no always-on job to move orders along. The status comes from the time since the order was placed (`orderClock()`), so nothing can get stuck. When staff press a button, `stage_at` records it and takes over.
+
+**Why Postgres?** Carts, one-time ids and stock need transactions. Two people can't buy the last portion: the order and the stock change are one SQL statement.
+
+## Known limits and what's next
+
+- **Payment is on delivery only.** Online payment needs a merchant account; faking one would show payments that never happened.
+- **The restaurants and the rider are simulated.** The rider moves in a straight line, on a clock that runs faster than real time.
+- **The bill is not a GST invoice.** The dataset has no tax numbers.
+- **Large orders of a dish the city doesn't have** (for example 10 paneer biryanis in Pune) can make Genie suggest alternatives more than once before it settles.
+- **Genie runs on free Gemini keys**, so replies can take longer or stop for the day when the quota is used. The website and the MCP server keep working.
+- **The last full eval run (39/40) is from before the newest features** (payment question, tip, bill and map).
+- **Assistant tokens don't expire** until you use Profile → Revoke all my tokens.
+- **Next:** online payment, real restaurant partners, expiring tokens with refresh, and a new full eval run on a paid model key.
 
 ## Genie: how it stays safe
 
@@ -295,8 +382,8 @@ Not built: scheduled orders and time slots, offers, ingredient inventory, dish p
 ## Tests
 
 ```bash
-npm test             # guardrails, yes-gate (incl. Hinglish), model fallback, meal and weather (lib/*.test.ts)
-npm run smoke        # end-to-end checks against a running server: MCP tools, guardrails, orders, checkout, live location and map, Explore, budget, photos, phone login, OAuth
+npm test             # 37 tests: guardrails, yes-gate (incl. Hinglish), bill, speech, OAuth, model fallback, weather (lib/*.test.ts)
+npm run smoke        # 130 end-to-end checks (165 with the admin login) against a running server: MCP tools, guardrails, orders, checkout, live location and map, Explore, budget, photos, phone login, OAuth
                      # (add ADMIN_EMAIL=… ADMIN_PASSWORD=… in front to also test the admin login and the admin panel: order steps, roles,
                      # stock, pause, delay, reports. Use a local server: it creates test orders and a disabled test staff account)
 npm run check:genie  # Genie wiring with a mock model (no LLM key needed)

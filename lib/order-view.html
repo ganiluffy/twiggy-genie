@@ -100,14 +100,15 @@ function draw() {
   const a = [order.route.restaurant.lat, order.route.restaurant.lng], b = [order.route.deliver_to.lat, order.route.deliver_to.lng];
   if (!map) {
     const pin = (emoji, cls = "") => L.divIcon({ className: "", iconSize: [36, 36], iconAnchor: [18, 18], html: `<div class="pin ${cls}">${emoji}</div>` });
-    map = L.map("map", { scrollWheelZoom: false, zoomSnap: 0.25 });
+    map = L.map("map", { scrollWheelZoom: false, zoomSnap: 0.25 }).setView(a, 12);
     L.tileLayer("__ORIGIN__/api/tiles/{z}/{x}/{y}", { minZoom: 5, maxZoom: 18, attribution: "&copy; OpenStreetMap contributors" }).addTo(map);
     L.polyline([a, b], { color: "#8a8177", weight: 3, dashArray: "6 8" }).addTo(map);
     trail = L.polyline([a, a], { color: "#ff6b35", weight: 5 }).addTo(map);
     L.marker(a, { icon: pin("🍳") }).addTo(map);
     L.marker(b, { icon: pin("🏠") }).addTo(map);
     rider = L.marker(a, { icon: pin("🛵", "rider"), zIndexOffset: 1000 }).addTo(map);
-    map.fitBounds([a, b], { padding: [32, 32] });
+    // The chat app may give the card its real size only after the map is made, so fit again on every size change.
+    new ResizeObserver(() => { map.invalidateSize(); map.fitBounds([a, b], { padding: [32, 32], animate: false }); }).observe($("map"));
   }
   const p = s === "OUT_FOR_DELIVERY" ? Math.min(1, Math.max(0, (Date.now() - leaves) / (end - leaves))) : 0;
   const here = [a[0] + (b[0] - a[0]) * p, a[1] + (b[1] - a[1]) * p];
