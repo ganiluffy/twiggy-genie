@@ -59,6 +59,9 @@ check("search respects price + spice + ETA", found.every((d) => d.price <= 300 &
 const none = (await call(await evalToken({ diet: "veg", allergens: ["tree_nut"], city: "Hyderabad", budget: 500 }), "search_restaurants", { cuisine: "Desserts", max_price: 100 })).data;
 check("nothing under the price: search names the cheapest safe dish instead", none.total_matching_dishes === 0 && none.closest_option?.price > 100 && none.closest_option.veg_type === "veg" && !none.closest_option.allergens.includes("tree_nut"));
 
+const pune = (await call(await evalToken({ diet: "nonveg", allergens: [], city: "Pune", budget: 500 }), "search_restaurants", { query: "chicken biryani" })).data;
+check("dish not in this city: search names the closest one instead", pune.total_matching_dishes === 0 && /chicken/i.test(pune.closest_option?.name));
+
 const menu = await call(token, "get_menu", { restaurant_id: "R001" });
 check("get_menu R001 works", menu.ok && menu.data.dishes.length === 25);
 const chicken = await call(token, "add_to_cart", { dish_id: "D0002" }); // Chettinad Chicken (nonveg)

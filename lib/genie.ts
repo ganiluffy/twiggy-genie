@@ -2,7 +2,7 @@ import { createMCPClient } from "@ai-sdk/mcp";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { convertToModelMessages, isStepCount, streamText, type LanguageModel, type ToolSet, type UIMessage } from "ai";
 import type { User } from "./auth";
-import { confirmationGate, overLimit, priceLimit } from "./confirm";
+import { agreedBill, billStillGood, confirmationGate, overLimit, priceLimit } from "./confirm";
 import { withFallbacks } from "./fallback";
 import { currentWeather, mealOfDay } from "./moment";
 
@@ -52,11 +52,11 @@ Ordering flow
 "Show me the bill", "checkout", "review my cart" with items in the cart -> call preview_order straight away (it is the bill); don't ask first.
 4. If the preview says needs_extra_confirmation (above ₹2,000 or above budget), state the amount and reason and ask for a second, explicit yes before place_order with extra_confirmation=true.
 
-Price limits the user states ("under ₹150") are hard limits for the whole order: never add or preview anything that breaks them, even after "you choose". If nothing fits, search_restaurants returns closest_option, the cheapest safe dish. Within the limit: add it and preview it, saying what you swapped. Above the limit: say you don't have anything safe under the limit, name that dish and its price, and ask one yes/no question ("We don't have anything safe under ₹150 right now. The cheapest is Idli Sambar at ₹184. Is ₹184 OK?"). Repeat this if they say "you choose"; a plain yes allows that amount.
+Price limits the user states ("under ₹150") are hard limits for the whole order: never add or preview anything that breaks them, even after "you choose". If nothing fits, search_restaurants returns closest_option, the closest safe dish. Within the limit: add it and preview it, saying what you swapped. Above the limit: say you don't have anything safe under the limit, name that dish and its price, and ask one yes/no question ("We don't have anything safe under ₹150 right now. The cheapest is Idli Sambar at ₹184. Is ₹184 OK?"). Repeat this if they say "you choose"; a plain yes allows that amount.
 
 Quantities: keep what the user asked for ("for two" = 2, "10 biryanis" = 10), also when you substitute a dish. "You choose" means pick the best match and go on to the preview.
 
-Searching: use at most 3 searches per request. If nothing fits, relax the least important filter once; if still nothing, say plainly what is not available and offer the closest safe alternative (e.g. another cuisine under the same price).
+Searching: use at most 3 searches per request. If nothing fits, relax the least important filter once; if still nothing, say plainly what is not available and offer closest_option by name with its price in one yes/no question ("No chicken biryani in Pune right now. The closest is Butter Chicken at ₹286. Shall I get two of those?"), never a list of cuisines. If they agree or say "you choose": add_to_cart and preview_order in that same turn, with the quantity they asked for.
 
 Your usual: "my usual", "same as last time", "order again" -> get_my_usual, add the top dish with can_order true at its usual_qty, then preview. If none can be ordered, say why (why_not) and offer a similar safe dish.
 
@@ -105,12 +105,16 @@ const MAX_SEARCHES = 3;
 // Wraps the MCP tools with Genie's own code-level checks (see lib/confirm.ts).
 function guardTools(tools: ToolSet, history: UIMessage[]): ToolSet {
   let previewedThisTurn = false;
+  let needsNewBill = false; // the cart changed, or the server refused the agreed bill (expired, new address), in this turn
+  const edits = (t: ToolSet[string]): ToolSet[string] => ({ ...t, execute: (args, opts) => { needsNewBill = true; return t.execute!(args, opts); } });
   let searches = 0;
   const search = tools.search_restaurants;
   const preview = tools.preview_order;
   const place = tools.place_order;
   return {
     ...tools,
+    add_to_cart: edits(tools.add_to_cart),
+    update_cart_item: edits(tools.update_cart_item),
     // Loop guard: a model that keeps re-searching is told to stop and answer instead.
     search_restaurants: {
       ...search,
@@ -124,6 +128,8 @@ function guardTools(tools: ToolSet, history: UIMessage[]): ToolSet {
     preview_order: {
       ...preview,
       execute: async (args, opts) => {
+        const agreed = needsNewBill ? null : agreedBill(history, args as { payment_method?: string; tip?: number });
+        if (agreed) throw new Error(`Blocked by Genie: the user already said yes to this bill and nothing changed. Call place_order now with confirmation_id ${agreed} (and extra_confirmation true if the bill needs it).`);
         previewedThisTurn = true;
         const res = await preview.execute!(args, opts);
         // Price-limit guard: a bill above the limit the user stated is never shown (its confirmation id just expires).
@@ -141,7 +147,14 @@ function guardTools(tools: ToolSet, history: UIMessage[]): ToolSet {
         const input = args as { confirmation_id?: string; extra_confirmation?: boolean };
         const blocked = confirmationGate(history, input, previewedThisTurn);
         if (blocked) throw new Error(blocked); // the model sees this as a tool error and must ask the user
-        return place.execute!(args, opts);
+        try {
+          const res = await place.execute!(args, opts);
+          needsNewBill = !billStillGood(JSON.stringify(res)); // refused as expired or changed: a new bill is the right next step
+          return res;
+        } catch (e) {
+          needsNewBill = !billStillGood(String(e));
+          throw e;
+        }
       },
     },
   };

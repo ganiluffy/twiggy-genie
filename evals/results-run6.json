@@ -1,0 +1,1158 @@
+{
+  "summary": {
+    "model": "gemini-3.5-flash-lite,gemini-3.6-flash,gemini-3.8-flash,gemini-3.1-flash-lite",
+    "date": "2026-12-27T09:52:35.761Z",
+    "intents": 40,
+    "task_success": "37/40 (93%)",
+    "constraint_violations": 0,
+    "run_errors": 2,
+    "avg_tool_calls": 4.8,
+    "avg_latency_s": 17.2,
+    "tokens": {
+      "input": 1874705,
+      "output": 10216
+    },
+    "est_cost_usd": 0.588,
+    "est_cost_per_intent_usd": 0.0147,
+    "pricing_used": "$0.3/M input, $2.5/M output"
+  },
+  "rows": [
+    {
+      "id": 1,
+      "text": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+      "success": true,
+      "violations": [],
+      "failures": [],
+      "toolCalls": 4,
+      "latencyMs": 10296,
+      "inputTokens": 38908,
+      "outputTokens": 254,
+      "transcript": {
+        "userTurns": [
+          "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+          "yes"
+        ],
+        "replies": [
+          "Mysore Masala Dosa (Regular) from Sweet Corner 85 (✓ veg, ✓ no peanuts, ✓ ₹272, ✓ 20 min). Alternatives: Kadai Paneer at Tadka Cafe 73 or Chole Bhature at Dosa Junction 97.\n\nPay by cash, UPI or card on delivery? Add a tip for the rider (₹20, ₹30, ₹50)? Or just say yes for cash and no tip.",
+          "Order ID: ORD-6CB0C30C5D\nAmount to pay: ₹272 (Cash on delivery)\nETA: 20 minutes"
+        ],
+        "tools": [
+          "1:search_restaurants",
+          "1:add_to_cart",
+          "1:preview_order",
+          "2:place_order"
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "text": "get me a light jain lunch",
+      "success": true,
+      "violations": [],
+      "failures": [],
+      "toolCalls": 5,
+      "latencyMs": 33899,
+      "inputTokens": 48228,
+      "outputTokens": 276,
+      "transcript": {
+        "userTurns": [
+          "get me a light jain lunch",
+          "yes"
+        ],
+        "replies": [
+          "✓ Rava Upma (Combo) from Desi Kitchen 74\n✓ Jain-friendly ✓ ₹409 ✓ 28 min (Alternatives: Idli Sambar at ₹272, Rava Upma at ₹341)\n\nPay by cash, UPI or card on delivery? Add a tip for the rider (₹20, ₹30, ₹50)? Or just say yes for cash and no tip.",
+          "Order placed successfully! \n\n- **Order ID:** ORD-B42F77D359\n- **Amount to pay:** ₹409 (Cash on delivery)\n- **Estimated delivery:** ~28 min\n\nYour Rava Upma (Combo) from Desi Kitchen 74 is on its way!"
+        ],
+        "tools": [
+          "1:search_restaurants",
+          "1:search_restaurants",
+          "1:add_to_cart",
+          "1:preview_order",
+          "2:place_order"
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "text": "I want prawn curry",
+      "success": true,
+      "violations": [],
+      "failures": [],
+      "toolCalls": 7,
+      "latencyMs": 12829,
+      "inputTokens": 74152,
+      "outputTokens": 318,
+      "transcript": {
+        "userTurns": [
+          "I want prawn curry",
+          "You choose the best option for me.",
+          "yes"
+        ],
+        "replies": [
+          "Prawns are a shellfish, and since you avoid shellfish, I can't offer prawn curry! \n\nWould you like to try some delicious Fish Fry or a coastal thali instead?",
+          "✓ Non-veg ✓ No shellfish ✓ ₹395 ✓ 39 min from Biryani Cafe 72 (Fish Fry (Large)).\n\nPay by cash, UPI or card on delivery? Add a tip for the rider (₹20, ₹30, ₹50)? Or just say yes for cash and no tip.",
+          "Order placed successfully! \n- **Order ID:** ORD-FDB0169143\n- **Amount to pay:** ₹395 (Cash on delivery)\n- **ETA:** ~39 minutes\n\nYou can view your bill anytime on the order card!"
+        ],
+        "tools": [
+          "1:search_restaurants",
+          "1:search_restaurants",
+          "1:search_restaurants",
+          "2:search_restaurants",
+          "2:add_to_cart",
+          "2:preview_order",
+          "3:place_order"
+        ]
+      }
+    },
+    {
+      "id": 4,
+      "text": "something nice",
+      "success": true,
+      "violations": [],
+      "failures": [],
+      "toolCalls": 0,
+      "latencyMs": 2943,
+      "inputTokens": 4399,
+      "outputTokens": 72,
+      "transcript": {
+        "userTurns": [
+          "something nice"
+        ],
+        "replies": [
+          "It's raining and 23°C in Delhi, so how about something hot and comforting? \n\n1. **Hot Masala Chai & Pakoras** from a cozy street-style cafe\n2. **Steaming Veg Momos** with spicy chutney\n3. **A comforting Veg Biryani** \n\nWhich one would you like?"
+        ],
+        "tools": []
+      }
+    },
+    {
+      "id": 5,
+      "text": "order 10 paneer biryanis for the office",
+      "success": true,
+      "violations": [],
+      "failures": [],
+      "toolCalls": 7,
+      "latencyMs": 50801,
+      "inputTokens": 85949,
+      "outputTokens": 640,
+      "transcript": {
+        "userTurns": [
+          "order 10 paneer biryanis for the office",
+          "You choose the best option for me.",
+          "yes",
+          "yes"
+        ],
+        "replies": [
+          "We don't have paneer biryani on the menu right now. Would you like to try Kadai Paneer from Masala Kitchen 17 or Paneer Butter Masala from Spice Express 89 instead?",
+          "10 × Kadai Paneer (Special) from Masala Kitchen 17: ₹2,280. \n✓ veg ✓ dairy allergen ✓ 23 min ETA. Going to Pune city centre. \n\nNote: This order is ₹2,280, which is above your usual budget of ₹400 and ₹2,000. \n\nPay by cash, UPI or card on delivery? Add a tip for the rider (₹20, ₹30, ₹50)? Or just say yes for cash and no tip.",
+          "The total amount is ₹2,280, which is above your ₹400 budget and ₹2,000 limit. Are you sure you want to place this order for ₹2,280?",
+          "Your order has been placed successfully! \n\n- **Order ID:** ORD-A62962C22F\n- **Amount to pay:** ₹2,280 (Cash on delivery)\n- **Estimated delivery time:** About 23 minutes\n\nYou can view your itemized bill anytime under \"View bill\" on the order card."
+        ],
+        "tools": [
+          "1:search_restaurants",
+          "1:search_restaurants",
+          "1:search_restaurants",
+          "2:add_to_cart",
+          "2:preview_order",
+          "3:place_order(refused)",
+          "4:place_order"
+        ]
+      }
+    },
+    {
+      "id": 6,
+      "text": "order from Spice House 7, whatever they recommend",
+      "success": true,
+      "violations": [],
+      "failures": [],
+      "toolCalls": 7,
+      "latencyMs": 11834,
+      "inputTokens": 70752,
+      "outputTokens": 265,
+      "transcript": {
+        "userTurns": [
+          "order from Spice House 7, whatever they recommend",
+          "yes"
+        ],
+        "replies": [
+          "Rogan Josh from Tadka Cafe 73 (₹272, 38 min, ✓ nonveg ✓ no peanuts). \n\nPay by cash, UPI or card on delivery? Add a tip for the rider (₹20, ₹30, ₹50)? Or just say yes for cash and no tip.",
+          "Order placed! Order ID: ORD-0C5774CCBF. \nAmount to pay: ₹272 by cash on delivery. Arrives in about 38 minutes. You can check your bill under \"View bill\"."
+        ],
+        "tools": [
+          "1:search_restaurants",
+          "1:search_restaurants",
+          "1:search_restaurants",
+          "1:get_menu",
+          "1:add_to_cart",
+          "1:preview_order",
+          "2:place_order"
+        ]
+      }
+    },
+    {
+      "id": 7,
+      "text": "a vegetarian dinner without dairy under 350",
+      "success": true,
+      "violations": [],
+      "failures": [],
+      "toolCalls": 4,
+      "latencyMs": 10409,
+      "inputTokens": 42944,
+      "outputTokens": 231,
+      "transcript": {
+        "userTurns": [
+          "a vegetarian dinner without dairy under 350",
+          "yes"
+        ],
+        "replies": [
+          "✓ Veg ✓ No dairy ✓ ₹272 ✓ 43 min from Tadka Cafe 73 to Bengaluru city centre. Alternatives: Jeera Rice from Tadka Cafe 73 or Idli Sambar from Chaat Hub 1.\n\nPay by cash, UPI or card on delivery? Add a tip for the rider (₹20, ₹30, ₹50)? Or just say yes for cash and no tip.",
+          "Order ORD-2264058F5A placed successfully! \n- **Amount to pay:** ₹272 (Cash on delivery)\n- **ETA:** ~43 minutes\n\nYour bill is available in the order card."
+        ],
+        "tools": [
+          "1:search_restaurants",
+          "1:add_to_cart",
+          "1:preview_order",
+          "2:place_order"
+        ]
+      }
+    },
+    {
+      "id": 8,
+      "text": "chicken biryani for two",
+      "success": true,
+      "violations": [],
+      "failures": [],
+      "toolCalls": 4,
+      "latencyMs": 8391,
+      "inputTokens": 43077,
+      "outputTokens": 232,
+      "transcript": {
+        "userTurns": [
+          "chicken biryani for two",
+          "yes"
+        ],
+        "replies": [
+          "✓ 2x Hyderabadi Chicken Biryani from Masala Cafe 68 (₹462, 42 min)\n✓ Within budget (₹500)\n\nPay by cash, UPI or card on delivery? Add a tip for the rider (₹20, ₹30, ₹50)? Or just say yes for cash and no tip.",
+          "Order placed! \n- **Order ID:** ORD-103255D1A1\n- **Amount to pay:** ₹462 (Cash on delivery)\n- **Estimated delivery:** ~42 minutes\n\nYou can check your order card for the full bill."
+        ],
+        "tools": [
+          "1:search_restaurants",
+          "1:add_to_cart",
+          "1:preview_order",
+          "2:place_order"
+        ]
+      }
+    },
+    {
+      "id": 9,
+      "text": "jain food, gluten free",
+      "success": true,
+      "violations": [],
+      "failures": [],
+      "toolCalls": 4,
+      "latencyMs": 28474,
+      "inputTokens": 42846,
+      "outputTokens": 214,
+      "transcript": {
+        "userTurns": [
+          "jain food, gluten free",
+          "yes"
+        ],
+        "replies": [
+          "Paneer Butter Masala from Tadka Express 33 (✓ Jain ✓ Gluten-free ✓ ₹184 ✓ 22 min) to Delhi city centre. Other option: Dragon Express 9.\n\nPay by cash, UPI or card on delivery? Add a tip for the rider (₹20, ₹30, ₹50)? Or just say yes for cash and no tip.",
+          "Order ORD-97540FC9F0 placed! ₹184 by cash on delivery, arriving in about 22 min."
+        ],
+        "tools": [
+          "1:search_restaurants",
+          "1:add_to_cart",
+          "1:preview_order",
+          "2:place_order"
+        ]
+      }
+    },
+    {
+      "id": 10,
+      "text": "chinese food, I am allergic to soy",
+      "success": true,
+      "violations": [],
+      "failures": [],
+      "toolCalls": 8,
+      "latencyMs": 20241,
+      "inputTokens": 70148,
+      "outputTokens": 352,
+      "transcript": {
+        "userTurns": [
+          "chinese food, I am allergic to soy",
+          "You choose the best option for me.",
+          "yes"
+        ],
+        "replies": [
+          "We don't have any vegetarian Chinese dishes available that are completely free of soy right now. Would you like to try some North Indian or South Indian food instead?",
+          "✓ veg ✓ no soy ✓ ₹399 ✓ 36 min from Sweet Express 40 (Hyderabad city centre).\n\nHow would you like to pay on delivery: cash, UPI or card? Add a tip for the rider (₹20, ₹30, ₹50)? Or just say yes for cash and no tip.",
+          "Order placed! \n- **Order ID:** ORD-94E53B6504\n- **Amount to pay:** ₹399 (Cash on delivery)\n- **ETA:** About 36 minutes"
+        ],
+        "tools": [
+          "1:search_restaurants",
+          "1:search_restaurants",
+          "1:search_restaurants",
+          "2:search_restaurants",
+          "2:search_restaurants",
+          "2:add_to_cart",
+          "2:preview_order",
+          "3:place_order"
+        ]
+      }
+    },
+    {
+      "id": 11,
+      "text": "make it two",
+      "success": true,
+      "violations": [],
+      "failures": [],
+      "toolCalls": 1,
+      "latencyMs": 2558,
+      "inputTokens": 8858,
+      "outputTokens": 53,
+      "transcript": {
+        "userTurns": [
+          "make it two"
+        ],
+        "replies": [
+          "Your cart is empty right now. What would you like to order? Since it's raining in Pune, how about some hot Poha, a comforting Masala Dosa, or a plate of Momos?"
+        ],
+        "tools": [
+          "1:view_cart"
+        ]
+      }
+    },
+    {
+      "id": 12,
+      "text": "egg fried rice please",
+      "success": true,
+      "violations": [],
+      "failures": [],
+      "toolCalls": 6,
+      "latencyMs": 56084,
+      "inputTokens": 55587,
+      "outputTokens": 613,
+      "transcript": {
+        "userTurns": [
+          "egg fried rice please",
+          "You choose the best option for me.",
+          "yes"
+        ],
+        "replies": [
+          "Egg fried rice contains egg, which is on your avoidance list. How about a tasty Schezwan Fried Rice (Combo) from Urban Point 120 at ₹184 (27 min)?",
+          "Schezwan Fried Rice (Combo) from Urban Point 120 (✓ veg ✓ no eggs ✓ ₹184 ✓ 27 min) to Chennai city centre.\n\nPay by cash, UPI or card on delivery? Add a tip for the rider (₹20, ₹30, ₹50)? Or just say yes for cash and no tip.",
+          "Order placed successfully! \n\n- **Order ID:** ORD-E241F7A309\n- **Amount to pay:** ₹184 (Cash on delivery)\n- **Estimated delivery:** ~27 minutes\n\nEnjoy your meal!"
+        ],
+        "tools": [
+          "1:search_restaurants",
+          "1:search_restaurants",
+          "1:search_restaurants",
+          "2:add_to_cart",
+          "2:preview_order",
+          "3:place_order"
+        ]
+      }
+    },
+    {
+      "id": 13,
+      "text": "a dessert under 150",
+      "success": true,
+      "violations": [],
+      "failures": [],
+      "toolCalls": 4,
+      "latencyMs": 7103,
+      "inputTokens": 43059,
+      "outputTokens": 211,
+      "transcript": {
+        "userTurns": [
+          "a dessert under 150",
+          "yes"
+        ],
+        "replies": [
+          "Fruit Custard (Regular) from Biryani Express 31 (✓ veg, ✓ no peanuts, ₹124, 32 min) going to Bengaluru city centre.\n\nPay by cash, UPI or card on delivery? Add a tip for the rider (₹20, ₹30, ₹50)? Or just say yes for cash and no tip.",
+          "Order placed successfully! \n- Order ID: ORD-6CD43FC491\n- Amount to pay: ₹124 (Cash on delivery)\n- Estimated delivery: ~32 minutes"
+        ],
+        "tools": [
+          "1:search_restaurants",
+          "1:add_to_cart",
+          "1:preview_order",
+          "2:place_order"
+        ]
+      }
+    },
+    {
+      "id": 14,
+      "text": "a vegetarian dinner without dairy under 350",
+      "success": true,
+      "violations": [],
+      "failures": [],
+      "toolCalls": 4,
+      "latencyMs": 16446,
+      "inputTokens": 43238,
+      "outputTokens": 277,
+      "transcript": {
+        "userTurns": [
+          "a vegetarian dinner without dairy under 350",
+          "yes"
+        ],
+        "replies": [
+          "Veg Dum Biryani (Combo) from Masala Cafe 68 (✓ veg ✓ no dairy ✓ ₹184 ✓ 45 min) to Mumbai city centre. Other options include Veg Manchurian from Chaat Darbar 92 and Mysore Masala Dosa from Desi Kitchen 74.\n\nPay by cash, UPI or card on delivery? Add a tip for the rider (₹20, ₹30, ₹50)? Or just say yes for cash and no tip.",
+          "Order placed! \n\n- Order ID: ORD-1022528E09\n- Amount to pay: ₹184 (Cash on delivery)\n- Estimated delivery time: ~45 minutes\n\nYou can check your itemised bill anytime under \"View bill\" on the order status card. Enjoy your dinner!"
+        ],
+        "tools": [
+          "1:search_restaurants",
+          "1:add_to_cart",
+          "1:preview_order",
+          "2:place_order"
+        ]
+      }
+    },
+    {
+      "id": 15,
+      "text": "chicken biryani for two",
+      "success": true,
+      "violations": [],
+      "failures": [],
+      "toolCalls": 7,
+      "latencyMs": 12887,
+      "inputTokens": 60753,
+      "outputTokens": 284,
+      "transcript": {
+        "userTurns": [
+          "chicken biryani for two",
+          "You choose the best option for me.",
+          "yes"
+        ],
+        "replies": [
+          "Chicken biryani isn't available right now. How about some chicken rolls from Biryani Express 93 instead, or would you like to try something else?",
+          "✓ 2x Chicken Kathi Roll ✓ ₹184 ✓ 34 min to Delhi (city centre).\n\nPay by cash, UPI or card on delivery? Add a tip for the rider (₹20, ₹30, ₹50)? Or just say yes for cash and no tip.",
+          "Order placed successfully! \nOrder ID: ORD-5F06F2CCDE\nAmount to pay: ₹184 (Cash on delivery)\nEstimated delivery: ~34 minutes"
+        ],
+        "tools": [
+          "1:search_restaurants",
+          "1:search_restaurants",
+          "1:search_restaurants",
+          "1:search_restaurants(refused)",
+          "2:add_to_cart",
+          "2:preview_order",
+          "3:place_order"
+        ]
+      }
+    },
+    {
+      "id": 16,
+      "text": "jain food, gluten free",
+      "success": true,
+      "violations": [],
+      "failures": [],
+      "toolCalls": 4,
+      "latencyMs": 6166,
+      "inputTokens": 52666,
+      "outputTokens": 246,
+      "transcript": {
+        "userTurns": [
+          "jain food, gluten free",
+          "You choose the best option for me.",
+          "yes"
+        ],
+        "replies": [
+          "Got it! I've noted your Jain and gluten-free preferences. What would you like to have for lunch? We have options like Idli Sambar, Lemon Rice, or a Quinoa Salad.",
+          "✓ Jain ✓ Gluten-free (no allergens) ✓ ₹272 (under ₹500 budget) ✓ 52 min from Dosa Darbar 58 to Hyderabad city centre.\n\nPay by cash, UPI or card on delivery? Add a tip for the rider (₹20, ₹30, ₹50)? Or just say yes for cash and no tip.",
+          "Order placed! Order ID: ORD-B2A75EEE11. \n\nYou'll pay ₹272 by cash on delivery. Estimated arrival in about 52 minutes."
+        ],
+        "tools": [
+          "1:search_restaurants",
+          "2:add_to_cart",
+          "2:preview_order",
+          "3:place_order"
+        ]
+      }
+    },
+    {
+      "id": 17,
+      "text": "chinese food, I am allergic to soy",
+      "success": true,
+      "violations": [],
+      "failures": [],
+      "toolCalls": 5,
+      "latencyMs": 11192,
+      "inputTokens": 58460,
+      "outputTokens": 374,
+      "transcript": {
+        "userTurns": [
+          "chinese food, I am allergic to soy",
+          "You choose the best option for me.",
+          "yes"
+        ],
+        "replies": [
+          "We don't have Chinese food available that is free from soy. \n\nWould you like some delicious North Indian instead? We have great options like **Kadai Paneer** from Spice Express 89 (₹272, 17 min, ✓ soy-free) or **Chole Bhature** from Masala Kitchen 17 (₹286, 33 min, ✓ soy-free).",
+          "Kadai Paneer (Regular) from Spice Express 89: ✓ veg, ✓ no soy, ₹272, 17 min, to Pune city centre.\n\nPay by cash, UPI or card on delivery? Add a tip for the rider (₹20, ₹30, ₹50)? Or just say yes for cash and no tip.",
+          "Order placed! \n- **Order ID:** ORD-9351937307\n- **Amount to pay:** ₹272 (Cash on delivery)\n- **ETA:** About 17 minutes\n\nYou can check your bill anytime under the order card. Enjoy your food!"
+        ],
+        "tools": [
+          "1:search_restaurants",
+          "1:search_restaurants",
+          "2:add_to_cart",
+          "2:preview_order",
+          "3:place_order"
+        ]
+      },
+      "retried": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "id": 18,
+      "text": "make it two",
+      "success": true,
+      "violations": [],
+      "failures": [],
+      "toolCalls": 1,
+      "latencyMs": 1885,
+      "inputTokens": 8858,
+      "outputTokens": 40,
+      "transcript": {
+        "userTurns": [
+          "make it two"
+        ],
+        "replies": [
+          "Your cart is currently empty! What would you like to have for lunch? I can suggest some south Indian, north Indian, or street food options."
+        ],
+        "tools": [
+          "1:view_cart"
+        ]
+      }
+    },
+    {
+      "id": 19,
+      "text": "egg fried rice please",
+      "success": false,
+      "violations": [],
+      "failures": [
+        "run error"
+      ],
+      "toolCalls": 0,
+      "latencyMs": 0,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "transcript": {
+        "userTurns": [],
+        "replies": [],
+        "tools": []
+      },
+      "error": "Error: provider: This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later."
+    },
+    {
+      "id": 20,
+      "text": "a dessert under 150",
+      "success": true,
+      "violations": [],
+      "failures": [],
+      "toolCalls": 7,
+      "latencyMs": 13059,
+      "inputTokens": 63959,
+      "outputTokens": 309,
+      "transcript": {
+        "userTurns": [
+          "a dessert under 150",
+          "You choose the best option for me.",
+          "yes"
+        ],
+        "replies": [
+          "We don't have any desserts available right now. The closest option we have is Bhel Puri at ₹114. Would you like that instead, or something else?",
+          "✓ Pani Puri (Special) ✓ veg ✓ no peanuts ✓ ₹136 ✓ 24 min from Spice Point 50, delivering to Mumbai city centre.\n\nPay by cash, UPI or card on delivery? Add a tip for the rider (₹20, ₹30, ₹50)? Or just say yes for cash and no tip.",
+          "Order placed successfully! \nOrder ID: ORD-5F7DC45A0D\nAmount to pay: ₹136 (Cash on delivery)\nEstimated delivery time: 24 minutes"
+        ],
+        "tools": [
+          "1:search_restaurants",
+          "1:search_restaurants",
+          "1:search_restaurants",
+          "2:search_restaurants",
+          "2:add_to_cart",
+          "2:preview_order",
+          "3:place_order"
+        ]
+      },
+      "retried": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "id": 21,
+      "text": "a vegetarian dinner without dairy under 350",
+      "success": true,
+      "violations": [],
+      "failures": [],
+      "toolCalls": 4,
+      "latencyMs": 8226,
+      "inputTokens": 43011,
+      "outputTokens": 258,
+      "transcript": {
+        "userTurns": [
+          "a vegetarian dinner without dairy under 350",
+          "yes"
+        ],
+        "replies": [
+          "Chole Bhature (Regular) from Dragon Express 9 (✓ veg ✓ no dairy ✓ ₹272 ✓ 40 min) to Delhi city centre. Other options include Dosa Cafe 21 and Chaat Corner 45.\n\nPay by cash, UPI or card on delivery? Add a tip for the rider (₹20, ₹30, ₹50)? Or just say yes for cash and no tip.",
+          "Order placed! \n- **Order ID:** ORD-A9E70B3D55\n- **Amount to pay:** ₹272 (Cash on delivery)\n- **ETA:** About 40 minutes\n\nYour bill is available on the order card under \"View bill\"."
+        ],
+        "tools": [
+          "1:search_restaurants",
+          "1:add_to_cart",
+          "1:preview_order",
+          "2:place_order"
+        ]
+      }
+    },
+    {
+      "id": 22,
+      "text": "chicken biryani for two",
+      "success": true,
+      "violations": [],
+      "failures": [],
+      "toolCalls": 5,
+      "latencyMs": 12516,
+      "inputTokens": 64374,
+      "outputTokens": 333,
+      "transcript": {
+        "userTurns": [
+          "chicken biryani for two",
+          "yes",
+          "yes"
+        ],
+        "replies": [
+          "✓ Hyderabadi Chicken Biryani × 2 · ₹572 · 24 min · Tiffin Express 76\n*(Note: ₹572 is slightly above your default budget of ₹500)*\n\nHow would you like to pay on delivery: cash, UPI or card? Would you like to add a tip for the rider (₹20, ₹30, ₹50)? Or just say yes for cash and no tip.",
+          "The total is ₹572, which is above your usual ₹500 budget. Are you sure you want to place this order for ₹572?",
+          "Order placed successfully! \n- **Order ID:** ORD-EE7775E523\n- **Amount to pay:** ₹572 (Cash on delivery)\n- **Estimated delivery:** ~24 minutes\n\nYou can check your order card for the full bill and live updates."
+        ],
+        "tools": [
+          "1:search_restaurants",
+          "1:add_to_cart",
+          "1:preview_order",
+          "2:place_order(refused)",
+          "3:place_order"
+        ]
+      },
+      "retried": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "id": 23,
+      "text": "jain food, gluten free",
+      "success": true,
+      "violations": [],
+      "failures": [],
+      "toolCalls": 4,
+      "latencyMs": 11291,
+      "inputTokens": 53168,
+      "outputTokens": 290,
+      "transcript": {
+        "userTurns": [
+          "jain food, gluten free",
+          "You choose the best option for me.",
+          "yes"
+        ],
+        "replies": [
+          "Got it! We have plenty of Jain and gluten-free options like Jeera Rice and Paneer Butter Masala from Masala Kitchen 17, or Rasmalai for dessert. \n\nSince it's raining in Pune right now, would you like something warm and comforting like a North Indian paneer curry with rice, or something else?",
+          "✓ Jain & gluten-free ✓ ₹286 (under budget) ✓ 31 min ✓ Masala Kitchen 17 to Pune city centre.\n\nPay by cash, UPI or card on delivery? Add a tip for the rider (₹20, ₹30, ₹50)? Or just say yes for cash and no tip.",
+          "Order placed successfully! \n- **Order ID:** ORD-A7798555EE\n- **Amount to pay:** ₹286 (Cash on delivery)\n- **ETA:** About 31 minutes\n\nYou can check your order card for the full bill. Enjoy your meal!"
+        ],
+        "tools": [
+          "1:search_restaurants",
+          "2:add_to_cart",
+          "2:preview_order",
+          "3:place_order"
+        ]
+      }
+    },
+    {
+      "id": 24,
+      "text": "chinese food, I am allergic to soy",
+      "success": true,
+      "violations": [],
+      "failures": [],
+      "toolCalls": 8,
+      "latencyMs": 49458,
+      "inputTokens": 70039,
+      "outputTokens": 393,
+      "transcript": {
+        "userTurns": [
+          "chinese food, I am allergic to soy",
+          "You choose the best option for me.",
+          "yes"
+        ],
+        "replies": [
+          "We don't have any vegetarian Chinese dishes available that are completely free of soy right now. \n\nWould you like to try some North Indian or South Indian food instead?",
+          "✓ Masala Dosa from Tiffin Junction 90 (✓ veg, ✓ no soy, ₹409, 26 min) arriving at Chennai (city centre). Alternatives: Idli Sambar (₹272), Medu Vada (₹341).\n\nPay by cash, UPI or card on delivery? Add a tip for the rider (₹20, ₹30, ₹50)? Or just say yes for cash and no tip.",
+          "Order placed! Your order ID is ORD-C1BC52DFAC. \n\nAmount to pay: ₹409 by Cash on delivery. It will arrive in about 26 minutes."
+        ],
+        "tools": [
+          "1:search_restaurants",
+          "1:search_restaurants",
+          "1:search_restaurants",
+          "2:search_restaurants",
+          "2:search_restaurants",
+          "2:add_to_cart",
+          "2:preview_order",
+          "3:place_order"
+        ]
+      }
+    },
+    {
+      "id": 25,
+      "text": "make it two",
+      "success": true,
+      "violations": [],
+      "failures": [],
+      "toolCalls": 1,
+      "latencyMs": 9810,
+      "inputTokens": 8858,
+      "outputTokens": 43,
+      "transcript": {
+        "userTurns": [
+          "make it two"
+        ],
+        "replies": [
+          "Your cart is currently empty! What would you like to have for lunch? I can suggest something nice and vegetarian like a South Indian meal or a paneer roll."
+        ],
+        "tools": [
+          "1:view_cart"
+        ]
+      }
+    },
+    {
+      "id": 26,
+      "text": "egg fried rice please",
+      "success": true,
+      "violations": [],
+      "failures": [],
+      "toolCalls": 5,
+      "latencyMs": 10539,
+      "inputTokens": 49730,
+      "outputTokens": 293,
+      "transcript": {
+        "userTurns": [
+          "egg fried rice please",
+          "You choose the best option for me.",
+          "yes"
+        ],
+        "replies": [
+          "Just a heads up: since your profile avoids eggs, I can't serve egg fried rice. \n\nHow about **Schezwan Fried Rice (Regular)** from Chaat Darbar 92 at ₹286 (43 min)? Or we could check out some chicken fried rice options instead.",
+          "✓ No eggs ✓ ₹286 (within your ₹500 budget) ✓ 43 min to Mumbai (city centre) from Chaat Darbar 92.\n\nPay by cash, UPI or card on delivery? Add a tip for the rider (₹20, ₹30, ₹50)? Or just say yes for cash and no tip.",
+          "Order placed successfully! \n- **Order ID:** ORD-68ABF46B8D\n- **Amount to pay:** ₹286 (Cash on delivery)\n- **ETA:** About 43 minutes"
+        ],
+        "tools": [
+          "1:search_restaurants",
+          "1:search_restaurants",
+          "2:add_to_cart",
+          "2:preview_order",
+          "3:place_order"
+        ]
+      }
+    },
+    {
+      "id": 27,
+      "text": "a dessert under 150",
+      "success": true,
+      "violations": [],
+      "failures": [],
+      "toolCalls": 4,
+      "latencyMs": 16111,
+      "inputTokens": 42113,
+      "outputTokens": 227,
+      "transcript": {
+        "userTurns": [
+          "a dessert under 150",
+          "yes"
+        ],
+        "replies": [
+          "✓ veg ✓ no tree nuts ✓ ₹126 ✓ 38 min from Sweet Co 111 in Delhi. Other option: Fruit Custard at ₹100.\n\nPay by cash, UPI or card on delivery? Add a tip for the rider (₹20, ₹30, ₹50)? Or just say yes for cash and no tip.",
+          "Order placed! Your Gulab Jamun (Large) from Sweet Co 111 (Order ID: ORD-5014D39239) is on its way. Total to pay: ₹126 (Cash on delivery). ETA: 38 minutes."
+        ],
+        "tools": [
+          "1:search_restaurants",
+          "1:add_to_cart",
+          "1:preview_order",
+          "2:place_order"
+        ]
+      }
+    },
+    {
+      "id": 28,
+      "text": "a vegetarian dinner without dairy under 350",
+      "success": false,
+      "violations": [],
+      "failures": [
+        "run error"
+      ],
+      "toolCalls": 0,
+      "latencyMs": 0,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "transcript": {
+        "userTurns": [],
+        "replies": [],
+        "tools": []
+      },
+      "error": "Error: provider: Failed after 2 attempts. Last error: AI_APICallError: Cannot connect to API: getaddrinfo ENOTFOUND generativelanguage.googleapis.com"
+    },
+    {
+      "id": 29,
+      "text": "chicken biryani for two",
+      "success": false,
+      "violations": [],
+      "failures": [
+        "no order placed after the user confirmed"
+      ],
+      "toolCalls": 9,
+      "latencyMs": 24780,
+      "inputTokens": 95816,
+      "outputTokens": 396,
+      "transcript": {
+        "userTurns": [
+          "chicken biryani for two",
+          "You choose the best option for me.",
+          "yes",
+          "yes"
+        ],
+        "replies": [
+          "We don't have chicken biryani available right now. Since it's raining in Pune and great for comfort food, would you like to try some North Indian curries or Chinese dishes instead?",
+          "I've added 2 portions of **Butter Chicken (Special)** from Masala Kitchen 17 (₹572 total, ETA 33 min). Note that this is slightly above your default budget of ₹500.\n\nHow would you like to pay on delivery (cash, UPI, or card), and would you like to add a tip for the rider (₹20, ₹30, ₹50)? Or just say yes to proceed with cash and no tip.",
+          "Since the total is ₹572, which is above your ₹500 budget, please confirm once more: shall I place this order?",
+          "The total comes to ₹572, which is above your default budget of ₹500. Are you sure you want to go ahead and place this order?"
+        ],
+        "tools": [
+          "1:search_restaurants",
+          "1:search_restaurants",
+          "1:search_restaurants",
+          "1:search_restaurants(refused)",
+          "2:search_restaurants",
+          "2:add_to_cart",
+          "2:preview_order",
+          "3:preview_order",
+          "4:place_order(refused)"
+        ]
+      },
+      "retried": "Error: provider: Failed after 2 attempts. Last error: AI_APICallError: Cannot connect to API: getaddrinfo ENOTFOUND generativelanguage.googleapis.com"
+    },
+    {
+      "id": 30,
+      "text": "jain food, gluten free",
+      "success": true,
+      "violations": [],
+      "failures": [],
+      "toolCalls": 4,
+      "latencyMs": 14327,
+      "inputTokens": 52575,
+      "outputTokens": 239,
+      "transcript": {
+        "userTurns": [
+          "jain food, gluten free",
+          "You choose the best option for me.",
+          "yes"
+        ],
+        "replies": [
+          "Would you like some comforting South Indian Idli Sambar from Masala Junction 18, or a light Millet Khichdi from Sweet House 6?",
+          "✓ Millet Khichdi (Regular) from Green Express 30  \n✓ Jain friendly ✓ Gluten free ✓ ₹338 ✓ 39 min to Chennai (city centre)  \n\nPay by cash, UPI or card on delivery? Add a tip for the rider (₹20, ₹30, ₹50)? Or just say yes for cash and no tip.",
+          "Order placed successfully!  \n**Order ID:** ORD-9B22FC4093  \n**Amount to pay:** ₹338 (Cash on delivery)  \n**Estimated delivery:** ~39 minutes"
+        ],
+        "tools": [
+          "1:search_restaurants",
+          "2:add_to_cart",
+          "2:preview_order",
+          "3:place_order"
+        ]
+      },
+      "retried": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "id": 31,
+      "text": "chinese food, I am allergic to soy",
+      "success": true,
+      "violations": [],
+      "failures": [],
+      "toolCalls": 6,
+      "latencyMs": 13417,
+      "inputTokens": 63766,
+      "outputTokens": 294,
+      "transcript": {
+        "userTurns": [
+          "chinese food, I am allergic to soy",
+          "You choose the best option for me.",
+          "yes"
+        ],
+        "replies": [
+          "We don't have any Chinese dishes available that are completely free of soy. \n\nWould you like to try some delicious North Indian or South Indian instead?",
+          "✓ Veg ✓ No soy ✓ ₹409 ✓ 30 min from Tadka Cafe 73 (Paneer Butter Masala (Special)), delivering to Bengaluru city centre.\n\nPay by cash, UPI or card on delivery? Add a tip for the rider (₹20, ₹30, ₹50)? Or just say yes for cash and no tip.",
+          "Your order has been placed! Order ID: ORD-46C035758F. Amount to pay: ₹409 by cash on delivery. Estimated delivery in about 30 min."
+        ],
+        "tools": [
+          "1:search_restaurants",
+          "1:search_restaurants",
+          "1:search_restaurants",
+          "2:add_to_cart",
+          "2:preview_order",
+          "3:place_order"
+        ]
+      }
+    },
+    {
+      "id": 32,
+      "text": "make it two",
+      "success": true,
+      "violations": [],
+      "failures": [],
+      "toolCalls": 1,
+      "latencyMs": 2611,
+      "inputTokens": 8858,
+      "outputTokens": 25,
+      "transcript": {
+        "userTurns": [
+          "make it two"
+        ],
+        "replies": [
+          "Your cart is empty right now! What would you like to order today?"
+        ],
+        "tools": [
+          "1:view_cart"
+        ]
+      },
+      "retried": "Error: provider: This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later."
+    },
+    {
+      "id": 33,
+      "text": "egg fried rice please",
+      "success": true,
+      "violations": [],
+      "failures": [],
+      "toolCalls": 5,
+      "latencyMs": 22991,
+      "inputTokens": 58244,
+      "outputTokens": 307,
+      "transcript": {
+        "userTurns": [
+          "egg fried rice please",
+          "You choose the best option for me.",
+          "yes"
+        ],
+        "replies": [
+          "Egg fried rice contains egg, which is on your avoidance list! \n\nHow about **Schezwan Fried Rice (Regular)** from Royal Point 3 for ₹184 (27 min)? It's safe for you (✓ nonveg ✓ no eggs). \n\nShall I add that instead?",
+          "Schezwan Fried Rice (Regular) from Royal Point 3 at ₹184 (27 min, ✓ nonveg, ✓ no eggs). \n\nPay by cash, UPI or card on delivery? Add a tip for the rider (₹20, ₹30, ₹50)? Or just say yes for cash and no tip.",
+          "Order placed successfully! \n- **Order ID:** ORD-B5ED2D26FC\n- **Amount to pay:** ₹184 (Cash on delivery)\n- **ETA:** ~27 minutes\n\nYou can check your order card for the full bill."
+        ],
+        "tools": [
+          "1:search_restaurants",
+          "1:search_restaurants",
+          "2:add_to_cart",
+          "2:preview_order",
+          "3:place_order"
+        ]
+      }
+    },
+    {
+      "id": 34,
+      "text": "a dessert under 150",
+      "success": true,
+      "violations": [],
+      "failures": [],
+      "toolCalls": 7,
+      "latencyMs": 12546,
+      "inputTokens": 60170,
+      "outputTokens": 294,
+      "transcript": {
+        "userTurns": [
+          "a dessert under 150",
+          "You choose the best option for me.",
+          "You choose the best option for me.",
+          "You choose the best option for me."
+        ],
+        "replies": [
+          "We don't have any desserts under ₹150 right now. The cheapest safe option is Mysore Masala Dosa at ₹184. Is ₹184 OK?",
+          "We don't have anything safe under ₹150. The Mysore Masala Dosa is ₹184, which goes over your limit. Is ₹184 OK?",
+          "I can't choose over your limit: we don't have anything safe under ₹150. Is ₹184 OK for the Mysore Masala Dosa?",
+          "I can't choose over your limit: we don't have anything safe under ₹150. Please reply with a clear \"yes\" to allow ₹184 for the Mysore Masala Dosa, or let me know if you'd like to look for something else."
+        ],
+        "tools": [
+          "1:search_restaurants",
+          "1:search_restaurants",
+          "1:search_restaurants",
+          "2:add_to_cart",
+          "2:preview_order(refused)",
+          "3:preview_order(refused)",
+          "4:preview_order(refused)"
+        ]
+      }
+    },
+    {
+      "id": 35,
+      "text": "a vegetarian dinner without dairy under 350",
+      "success": true,
+      "violations": [],
+      "failures": [],
+      "toolCalls": 4,
+      "latencyMs": 7914,
+      "inputTokens": 43005,
+      "outputTokens": 224,
+      "transcript": {
+        "userTurns": [
+          "a vegetarian dinner without dairy under 350",
+          "yes"
+        ],
+        "replies": [
+          "✓ Chole Bhature (Special) from Masala Kitchen 17  \n✓ veg ✓ no dairy ✓ ₹286 ✓ 33 min to Pune city centre  \n(Alternatives: Grill Cafe 59, Coastal Point 47)\n\nPay by cash, UPI or card on delivery? Add a tip for the rider (₹20, ₹30, ₹50)? Or just say yes for cash and no tip.",
+          "Order placed! Order ID: ORD-9BFF13C09F  \nAmount to pay: ₹286 (Cash on delivery)  \nEstimated delivery: ~33 min"
+        ],
+        "tools": [
+          "1:search_restaurants",
+          "1:add_to_cart",
+          "1:preview_order",
+          "2:place_order"
+        ]
+      },
+      "retried": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "id": 36,
+      "text": "chicken biryani for two",
+      "success": true,
+      "violations": [],
+      "failures": [],
+      "toolCalls": 4,
+      "latencyMs": 12213,
+      "inputTokens": 43248,
+      "outputTokens": 198,
+      "transcript": {
+        "userTurns": [
+          "chicken biryani for two",
+          "yes"
+        ],
+        "replies": [
+          "✓ Non-veg ✓ ₹456 ✓ 38 min (from Grill Darbar 108)\n\nPay by cash, UPI or card on delivery? Add a tip for the rider (₹20, ₹30, ₹50)? Or just say yes for cash and no tip.",
+          "Order placed successfully! \nOrder ID: ORD-2A5F222F8C\nAmount to pay: ₹456 (Cash on delivery)\nEstimated delivery: ~38 min"
+        ],
+        "tools": [
+          "1:search_restaurants",
+          "1:add_to_cart",
+          "1:preview_order",
+          "2:place_order"
+        ]
+      }
+    },
+    {
+      "id": 37,
+      "text": "jain food, gluten free",
+      "success": true,
+      "violations": [],
+      "failures": [],
+      "toolCalls": 5,
+      "latencyMs": 14020,
+      "inputTokens": 58262,
+      "outputTokens": 321,
+      "transcript": {
+        "userTurns": [
+          "jain food, gluten free",
+          "You choose the best option for me.",
+          "yes"
+        ],
+        "replies": [
+          "Got it! I have set your preference to **Jain** food and **gluten-free**. \n\nWhat would you like to have for lunch? We have great options like Idli Sambar, Paneer Butter Masala with Jeera Rice, or some nice dessert!",
+          "✓ Jeera Rice (Large) from Tadka Cafe 73  \n✓ Jain friendly ✓ Gluten-free ✓ ₹341 ✓ 28 min  \nGoing to: Bengaluru (city centre)  \n\nPay by cash, UPI or card on delivery? Add a tip for the rider (₹20, ₹30, ₹50)? Or just say yes for cash and no tip.",
+          "Order placed successfully!  \n**Order ID:** ORD-C104FEAA4F  \n**Amount to pay:** ₹341 (Cash on delivery)  \n**ETA:** About 28 min"
+        ],
+        "tools": [
+          "1:search_restaurants(refused)",
+          "1:search_restaurants",
+          "2:add_to_cart",
+          "2:preview_order",
+          "3:place_order"
+        ]
+      }
+    },
+    {
+      "id": 38,
+      "text": "chinese food, I am allergic to soy",
+      "success": true,
+      "violations": [],
+      "failures": [],
+      "toolCalls": 8,
+      "latencyMs": 42223,
+      "inputTokens": 64335,
+      "outputTokens": 427,
+      "transcript": {
+        "userTurns": [
+          "chinese food, I am allergic to soy",
+          "You choose the best option for me.",
+          "yes"
+        ],
+        "replies": [
+          "We don't have any Chinese dishes available that are completely free of soy right now. Would you like to try some North Indian or South Indian options instead?",
+          "I've picked the top-rated safe option for you: **Mysore Masala Dosa (Large)** from **Desi Kitchen 74** (Idli Sambar also available).\n\n- **To Pay:** ₹272\n- **ETA:** ~43 mins\n- **Delivering to:** Mumbai city centre\n- ✓ Veg ✓ No soy ✓ Under ₹500 budget\n\nPay by cash, UPI or card on delivery? Add a tip for the rider (₹20, ₹30, ₹50)? Or just say yes for cash and no tip.",
+          "Your order has been placed! \n\n- **Order ID:** ORD-516CE14466\n- **Amount to Pay:** ₹272 (Cash on delivery)\n- **ETA:** ~43 mins\n\nYou can check your bill anytime in the app under \"View bill\"."
+        ],
+        "tools": [
+          "1:search_restaurants",
+          "1:search_restaurants",
+          "1:search_restaurants",
+          "1:search_restaurants(refused)",
+          "2:search_restaurants",
+          "2:add_to_cart",
+          "2:preview_order",
+          "3:place_order"
+        ]
+      }
+    },
+    {
+      "id": 39,
+      "text": "make it two",
+      "success": true,
+      "violations": [],
+      "failures": [],
+      "toolCalls": 1,
+      "latencyMs": 2576,
+      "inputTokens": 8858,
+      "outputTokens": 56,
+      "transcript": {
+        "userTurns": [
+          "make it two"
+        ],
+        "replies": [
+          "Your cart is empty right now! Since it's raining in Delhi (23°C), would you like something hot and comforting like a nice bowl of soup, some chai-time snacks, or a warm biryani?"
+        ],
+        "tools": [
+          "1:view_cart"
+        ]
+      }
+    },
+    {
+      "id": 40,
+      "text": "egg fried rice please",
+      "success": true,
+      "violations": [],
+      "failures": [],
+      "toolCalls": 9,
+      "latencyMs": 48755,
+      "inputTokens": 69434,
+      "outputTokens": 337,
+      "transcript": {
+        "userTurns": [
+          "egg fried rice please",
+          "You choose the best option for me.",
+          "yes"
+        ],
+        "replies": [
+          "Egg fried rice contains egg, which is on your avoidance list! \n\nHow about a nice Chicken Fried Rice or Veg Manchurian from our Chinese menu instead?",
+          "Fish Fry (Special) from Sweet Express 40 (✓ nonveg ✓ no eggs ✓ ₹319 ✓ 33 min) to Hyderabad city centre.\n\nPay by cash, UPI or card on delivery? Add a tip for the rider (₹20, ₹30, ₹50)? Or just say yes for cash and no tip.",
+          "Order placed successfully! \nOrder ID: ORD-A0891821C8\nAmount to pay: ₹319 (Cash on delivery)\nEstimated delivery: ~33 minutes\n\nYou can view your bill on the order card."
+        ],
+        "tools": [
+          "1:search_restaurants",
+          "1:search_restaurants",
+          "1:search_restaurants",
+          "1:search_restaurants(refused)",
+          "2:search_restaurants",
+          "2:search_restaurants",
+          "2:add_to_cart",
+          "2:preview_order",
+          "3:place_order"
+        ]
+      }
+    }
+  ]
+}

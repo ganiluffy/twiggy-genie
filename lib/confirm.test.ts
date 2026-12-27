@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { confirmationGate, differsFromBill, isAffirmative, overLimit, priceLimit } from "./confirm.ts";
+import { agreedBill, confirmationGate, differsFromBill, isAffirmative, overLimit, priceLimit } from "./confirm.ts";
 
 const user = (text: string) => ({ role: "user", parts: [{ type: "text", text }] });
 const preview = (id: string) => ({
@@ -53,6 +53,24 @@ test("high-value orders need two yeses", () => {
   assert.match(confirmationGate(once, { confirmation_id: "cnf_A", extra_confirmation: true }, false)!, /second explicit yes/);
   const twice = [...once, { role: "assistant", parts: [{ type: "text", text: "That's ₹2,400, above ₹2,000. Sure?" }] }, user("yes, confirm")];
   assert.equal(confirmationGate(twice, { confirmation_id: "cnf_A", extra_confirmation: true }, false), null);
+});
+
+test("a yes is not thrown away by making the same bill again", () => {
+  const data = { confirmation_id: "cnf_A", payment_method: "cash", tip: 0 };
+  const bill = { role: "assistant", parts: [{ type: "dynamic-tool", toolName: "preview_order", state: "output-available", output: { structuredContent: data } }] };
+  const place = (errorText?: string) => ({ role: "assistant", parts: [{ type: "dynamic-tool", toolName: "place_order", state: errorText ? "output-error" : "output-available", errorText }] });
+  const again = place("Blocked by Genie: this order needs a second explicit yes for the amount.");
+  assert.equal(agreedBill([bill, user("yes")], {}), "cnf_A");
+  assert.equal(agreedBill([bill, user("yes")], { payment_method: "cash", tip: 0 }), "cnf_A");
+  assert.equal(agreedBill([bill, user("yes"), again, user("yes")], {}), "cnf_A");
+  const server = { role: "assistant", parts: [{ type: "dynamic-tool", toolName: "place_order", state: "output-available", output: { isError: true, content: [{ type: "text", text: "Needs a second confirmation (above budget)." }] } }] };
+  assert.equal(agreedBill([bill, user("yes"), server, user("yes")], {}), "cnf_A");
+  // A new bill is right when anything changed.
+  assert.equal(agreedBill([bill, user("yes, UPI")], { payment_method: "upi" }), null);
+  assert.equal(agreedBill([bill, user("make it two")], {}), null);
+  assert.equal(agreedBill([bill, user("yes"), place("This confirmation has expired"), user("yes")], {}), null);
+  assert.equal(agreedBill([bill, user("yes"), place(), user("yes")], {}), null);
+  assert.equal(agreedBill([bill, { role: "assistant", parts: [{ type: "dynamic-tool", toolName: "add_to_cart", state: "output-available" }] }, user("yes")], {}), null);
 });
 
 test("Hinglish yes and no", () => {

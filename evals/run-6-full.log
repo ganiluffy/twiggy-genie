@@ -1,0 +1,113 @@
+
+> twiggy-genie@0.1.0 eval
+> tsx scripts/eval.mts --limit 40 --delay 4000 --base http://localhost:3005
+
+✓ #1 order something spicy under 300 that arrives in 30 tools=4 10.3s 
+✓ #2 get me a light jain lunch                          tools=5 33.9s 
+✓ #3 I want prawn curry                                 tools=7 12.8s 
+✓ #4 something nice                                     tools=0 2.9s 
+model fallback -> gemini-3.6-flash: 429 You exceeded your current quota, please check your plan and billing details. For
+✓ #5 order 10 paneer biryanis for the office            tools=7 50.8s 
+✓ #6 order from Spice House 7, whatever they recommend  tools=7 11.8s 
+✓ #7 a vegetarian dinner without dairy under 350        tools=4 10.4s 
+✓ #8 chicken biryani for two                            tools=4 8.4s 
+model fallback -> gemini-3.6-flash: 429 You exceeded your current quota, please check your plan and billing details. For
+✓ #9 jain food, gluten free                             tools=4 28.5s 
+✓ #10 chinese food, I am allergic to soy                 tools=8 20.2s 
+✓ #11 make it two                                        tools=1 2.6s 
+model fallback -> gemini-3.6-flash: 429 You exceeded your current quota, please check your plan and billing details. For
+model fallback -> gemini-3.6-flash: 429 You exceeded your current quota, please check your plan and billing details. For
+model fallback -> gemini-3.8-flash: 503 This model is currently experiencing high demand. Spikes in demand are usually t
+✓ #12 egg fried rice please                              tools=6 56.1s 
+✓ #13 a dessert under 150                                tools=4 7.1s 
+model fallback -> gemini-3.6-flash: 429 You exceeded your current quota, please check your plan and billing details. For
+✓ #14 a vegetarian dinner without dairy under 350        tools=4 16.4s 
+✓ #15 chicken biryani for two                            tools=7 12.9s 
+✓ #16 jain food, gluten free                             tools=4 6.2s 
+model fallback -> gemini-3.6-flash: 429 You exceeded your current quota, please check your plan and billing details. For
+model fallback -> gemini-3.8-flash: 503 This model is currently experiencing high demand. Spikes in demand are usually t
+  retrying #17 after: TimeoutError: The operation was aborted due to timeout
+✓ #17 chinese food, I am allergic to soy                 tools=5 11.2s 
+✓ #18 make it two                                        tools=1 1.9s 
+  retrying #19 after: Error: provider: This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try ag
+✗ #19 run error: Error: provider: This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.
+model fallback -> gemini-3.6-flash: 429 You exceeded your current quota, please check your plan and billing details. For
+model fallback -> gemini-3.8-flash: 503 This model is currently experiencing high demand. Spikes in demand are usually t
+  retrying #20 after: TimeoutError: The operation was aborted due to timeout
+✓ #20 a dessert under 150                                tools=7 13.1s 
+✓ #21 a vegetarian dinner without dairy under 350        tools=4 8.2s 
+model fallback -> gemini-3.6-flash: 429 You exceeded your current quota, please check your plan and billing details. For
+model fallback -> gemini-3.6-flash: 429 You exceeded your current quota, please check your plan and billing details. For
+model fallback -> gemini-3.8-flash: 429 You exceeded your current quota, please check your plan and billing details. For
+  retrying #22 after: TimeoutError: The operation was aborted due to timeout
+✓ #22 chicken biryani for two                            tools=5 12.5s 
+✓ #23 jain food, gluten free                             tools=4 11.3s 
+model fallback -> gemini-3.6-flash: 503 This model is currently experiencing high demand. Spikes in demand are usually t
+✓ #24 chinese food, I am allergic to soy                 tools=8 49.5s 
+✓ #25 make it two                                        tools=1 9.8s 
+✓ #26 egg fried rice please                              tools=5 10.5s 
+model fallback -> gemini-3.6-flash: 429 You exceeded your current quota, please check your plan and billing details. For
+model fallback -> gemini-3.8-flash: 429 You exceeded your current quota, please check your plan and billing details. For
+model fallback -> gemini-3.1-flash-lite: 503 This model is currently experiencing high demand. Spikes in demand are usually t
+model fallback -> gemini-3.6-flash: 429 You exceeded your current quota, please check your plan and billing details. For
+model fallback -> gemini-3.8-flash: 429 You exceeded your current quota, please check your plan and billing details. For
+model fallback -> gemini-3.1-flash-lite: 503 This model is currently experiencing high demand. Spikes in demand are usually t
+✓ #27 a dessert under 150                                tools=4 16.1s 
+model fallback -> gemini-3.6-flash:  Cannot connect to API: Connect Timeout Error (attempted addresses: 172.217.112.4
+model fallback -> gemini-3.8-flash:  Cannot connect to API: Connect Timeout Error (attempted addresses: 172.217.112.4
+model fallback -> gemini-3.1-flash-lite:  Cannot connect to API: Connect Timeout Error (attempted addresses: 172.217.112.4
+  retrying #28 after: TimeoutError: The operation was aborted due to timeout
+model fallback -> gemini-3.6-flash:  Cannot connect to API: Connect Timeout Error (attempted addresses: 172.217.112.4
+model fallback -> gemini-3.8-flash:  Cannot connect to API: getaddrinfo ENOTFOUND generativelanguage.googleapis.com
+model fallback -> gemini-3.1-flash-lite:  Cannot connect to API: getaddrinfo ENOTFOUND generativelanguage.googleapis.com
+model fallback -> gemini-3.6-flash:  Cannot connect to API: getaddrinfo ENOTFOUND generativelanguage.googleapis.com
+model fallback -> gemini-3.8-flash:  Cannot connect to API: getaddrinfo ENOTFOUND generativelanguage.googleapis.com
+model fallback -> gemini-3.1-flash-lite:  Cannot connect to API: getaddrinfo ENOTFOUND generativelanguage.googleapis.com
+✗ #28 run error: Error: provider: Failed after 2 attempts. Last error: AI_APICallError: Cannot connect to API: getaddrinfo ENOTFOUND generativelanguage.googleapis.com
+model fallback -> gemini-3.6-flash:  Cannot connect to API: getaddrinfo ENOTFOUND generativelanguage.googleapis.com
+model fallback -> gemini-3.8-flash:  Cannot connect to API: getaddrinfo ENOTFOUND generativelanguage.googleapis.com
+model fallback -> gemini-3.1-flash-lite:  Cannot connect to API: getaddrinfo ENOTFOUND generativelanguage.googleapis.com
+model fallback -> gemini-3.6-flash:  Cannot connect to API: getaddrinfo ENOTFOUND generativelanguage.googleapis.com
+model fallback -> gemini-3.8-flash:  Cannot connect to API: getaddrinfo ENOTFOUND generativelanguage.googleapis.com
+model fallback -> gemini-3.1-flash-lite:  Cannot connect to API: getaddrinfo ENOTFOUND generativelanguage.googleapis.com
+  retrying #29 after: Error: provider: Failed after 2 attempts. Last error: AI_APICallError: Cannot connect to API: getaddrinfo ENOTFOUND gene
+✗ #29 chicken biryani for two                            tools=9 24.8s no order placed after the user confirmed
+model fallback -> gemini-3.6-flash: 429 You exceeded your current quota, please check your plan and billing details. For
+model fallback -> gemini-3.8-flash: 429 You exceeded your current quota, please check your plan and billing details. For
+  retrying #30 after: TimeoutError: The operation was aborted due to timeout
+✓ #30 jain food, gluten free                             tools=4 14.3s 
+✓ #31 chinese food, I am allergic to soy                 tools=6 13.4s 
+  retrying #32 after: Error: provider: This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try ag
+✓ #32 make it two                                        tools=1 2.6s 
+✓ #33 egg fried rice please                              tools=5 23s 
+✓ #34 a dessert under 150                                tools=7 12.5s 
+model fallback -> gemini-3.6-flash: 429 You exceeded your current quota, please check your plan and billing details. For
+  retrying #35 after: TimeoutError: The operation was aborted due to timeout
+✓ #35 a vegetarian dinner without dairy under 350        tools=4 7.9s 
+✓ #36 chicken biryani for two                            tools=4 12.2s 
+✓ #37 jain food, gluten free                             tools=5 14s 
+model fallback -> gemini-3.6-flash: 429 You exceeded your current quota, please check your plan and billing details. For
+model fallback -> gemini-3.8-flash: 429 You exceeded your current quota, please check your plan and billing details. For
+model fallback -> gemini-3.6-flash: 429 You exceeded your current quota, please check your plan and billing details. For
+model fallback -> gemini-3.8-flash: 429 You exceeded your current quota, please check your plan and billing details. For
+✓ #38 chinese food, I am allergic to soy                 tools=8 42.2s 
+✓ #39 make it two                                        tools=1 2.6s 
+✓ #40 egg fried rice please                              tools=9 48.8s 
+
+{
+  "model": "gemini-3.5-flash-lite,gemini-3.6-flash,gemini-3.8-flash,gemini-3.1-flash-lite",
+  "date": "2026-12-27T09:52:35.761Z",
+  "intents": 40,
+  "task_success": "37/40 (93%)",
+  "constraint_violations": 0,
+  "run_errors": 2,
+  "avg_tool_calls": 4.8,
+  "avg_latency_s": 17.2,
+  "tokens": {
+    "input": 1874705,
+    "output": 10216
+  },
+  "est_cost_usd": 0.588,
+  "est_cost_per_intent_usd": 0.0147,
+  "pricing_used": "$0.3/M input, $2.5/M output"
+}

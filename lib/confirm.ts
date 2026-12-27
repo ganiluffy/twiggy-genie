@@ -65,6 +65,22 @@ export function confirmationGate(
   return null;
 }
 
+// A place_order refusal that leaves the bill valid: our own gate, or the server asking for the second yes.
+export const billStillGood = (refusal: string) => /Blocked by Genie|Needs a second confirmation/.test(refusal);
+
+// The confirmation_id the user has already said yes to, if nothing changed since that bill; otherwise null.
+// A new bill here would throw their yes away and ask again (eval #29: two yeses, no order).
+export function agreedBill(history: Msg[], wanted: { payment_method?: string; tip?: number }): string | null {
+  const bill = lastPreviewId(history);
+  if (!bill || (wanted.payment_method ?? bill.method) !== bill.method || (wanted.tip ?? bill.tip) !== bill.tip) return null;
+  const said = history.slice(bill.index + 1).filter((m) => m.role === "user").map((m) => m.parts.filter((p) => p.type === "text").map((p) => p.text).join(" "));
+  if (!said.length || !said.every((t) => isAffirmative(t) && !differsFromBill(t, bill))) return null;
+  // Since that bill, only refusals that leave the bill valid are fine. Anything else (cart edit, expired bill, order placed) needs a new bill.
+  const tools = history.slice(bill.index).flatMap((m) => m.parts).filter(toolName);
+  const since = tools.slice(tools.findLastIndex((p) => toolName(p) === "preview_order" && JSON.stringify(p.output ?? "").includes(bill.id)) + 1);
+  return since.every((p) => toolName(p) === "place_order" && billStillGood(p.errorText ?? JSON.stringify(p.output ?? ""))) ? bill.id : null;
+}
+
 // The latest price limit the user stated in this chat ("under 150", "below ₹300", "300 ke andar"), or null.
 // Lives in code because the model can forget a limit from an earlier turn (eval #34: "dessert under 150" -> ₹272).
 const LIMIT = /(?:under|below|less than|within|upto|up to|max(?:imum)?|budget(?: of| is)?)\s*(?:rs\.?|₹|inr)?\s*(\d{2,5})(?!\s*(?:min|mins|minutes|km|\d))|(?:rs\.?|₹)?\s*(\d{2,5})\s*(?:ke andar|tak|se kam)/gi;

@@ -163,12 +163,14 @@ const selected = args.ids ? intents.filter((i) => args.ids!.split(",").map(Numbe
 const rows: (Awaited<ReturnType<typeof runIntent>> & { id: number; text: string; error?: string })[] = [];
 for (const intent of selected) {
   try {
-    // One retry on provider errors (busy model, rate limit); the retry is reported in the row.
-    const r = await runIntent(intent).catch(async (e) => {
+    // Up to 3 retries, only when the provider or the network fails (never when Genie gets it wrong); reported in the row.
+    const attempt = async (left: number): ReturnType<typeof runIntent> => runIntent(intent).catch(async (e) => {
+      if (!left) throw e;
       console.log(`  retrying #${intent.id} after: ${String(e).slice(0, 120)}`);
-      await new Promise((res) => setTimeout(res, 15000));
-      return { ...(await runIntent(intent)), retried: String(e).slice(0, 200) };
+      await new Promise((res) => setTimeout(res, 20000 * (4 - left)));
+      return { ...(await attempt(left - 1)), retried: String(e).slice(0, 200) };
     });
+    const r = await attempt(3);
     rows.push({ id: intent.id, text: intent.text, ...r });
     console.log(`${r.success ? "✓" : "✗"} #${intent.id} ${intent.text.slice(0, 50).padEnd(50)} tools=${r.toolCalls} ${Math.round(r.latencyMs / 100) / 10}s ${[...r.violations, ...r.failures].join("; ")}`);
   } catch (err) {
