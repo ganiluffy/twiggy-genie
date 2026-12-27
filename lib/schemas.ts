@@ -165,6 +165,8 @@ export const SearchOutput = z.object({
   constraints: z.object({ city: z.string(), diet: z.string(), avoid_allergens: z.array(z.string()) }),
   total_matching_dishes: z.number(),
   results: z.array(RestaurantOut.extend({ dishes: z.array(DishOut) })),
+  closest_option: DishOut.extend({ restaurant: z.string() }).optional()
+    .describe("Only when max_price was given and nothing matched: the cheapest safe dish. It can cost more than max_price or be another kind of food, so tell the user and ask first."),
 });
 
 export const MenuOutput = z.object({

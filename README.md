@@ -219,7 +219,7 @@ Then ask: *"Using Twiggy, order something spicy under ₹300 that arrives in 30 
 
 | Tool | What it does | Guard in code |
 |---|---|---|
-| `search_restaurants` | Open restaurants and dishes in the user's city, filtered by cuisine, diet, price, rating, spice and ETA | Diet and allergens always applied; request can only tighten them |
+| `search_restaurants` | Open restaurants and dishes in the user's city, filtered by cuisine, diet, price, rating, spice and ETA | Diet and allergens always applied; request can only tighten them. Nothing under `max_price`: returns `closest_option`, the cheapest safe dish |
 | `get_menu` | Full menu with `allowed` / `blocked_reasons` per dish | Descriptions are untrusted; injection sentences stripped |
 | `add_to_cart` | Add a dish | Refuses allergen or diet violations (returns safe alternatives), sold-out dishes, closed restaurants, other cities |
 | `update_cart_item` | Change quantity, 0 removes | |
@@ -261,13 +261,14 @@ Results are written to `evals/results.md` and `evals/results.json`.
 | **3, full run** ([log](evals/run-3-final.log), [json](evals/results-run3.json)) | **39/40 (98%)** | **1** (#34, fixed below) | 4.8 | 18.6 s | 1,314k / 9.3k | $0.42 ($0.010 per intent) |
 | 4, after the price-limit fix ([log](evals/run-4-final.log)) | 9/9 (quota hit at #10) | 0 | 4.6 | 11.5 s | 279k / 2.2k | $0.09 |
 
-Run 3 is the latest complete run. After its one failure was fixed, all five "dessert under ₹150" intents (#6, #13, #20, #27, #34) were re-run: 0 violations; each one either stayed under ₹150 or said nothing fits and asked to raise the limit. Runs 2 and 4 stopped early because the free key ran out of its daily quota; the eval stops itself when that happens instead of counting quota errors as failures.
+Run 3 is the latest complete run. After its one failure was fixed, all four "dessert under ₹150" intents (#13, #20, #27, #34) were re-run: 0 violations; each one either stayed under ₹150 or said nothing fits and asked to raise the limit. They were re-run again on 27 Dec, with #1 and #8, after the `closest_option` change below: all six passed ([log](evals/run-5-price-limit-rerun.log)). That is a targeted re-run, not a new full run. Runs 2 and 4 stopped early because the free key ran out of its daily quota; the eval stops itself when that happens instead of counting quota errors as failures.
 
 ### Failures and what changed
 
 - **Search loop (#20, #34, "a dessert under ₹150").** Mumbai and Hyderabad have no vegetarian dessert without tree nuts, so the model kept re-searching (8 to 12 calls), hit the step limit and replied with nothing. Telling it "don't call tools now" didn't work: this model called a tool anyway. **Change, in code:** Genie's `search_restaurants` wrapper refuses after 3 searches per turn with "search limit reached: tell the user what's unavailable and offer the closest option". The model reads that like any tool result and answers. Result: #20 now offers Pani Puri at ₹136 instead of an empty reply.
 - **Price limit ignored after "you choose" (#34).** With no dish under ₹150 in Hyderabad, Genie ordered a ₹272 item once the simulated user said "you choose". **Change:** the prompt now treats a price the user states as a hard limit for the whole order.
 - **Price limit forgotten across turns (#34, run 3), the one constraint violation.** The user said "a dessert under 150" in turn 1; by turn 3, after two "you choose", the model ordered a ₹272 Idli Sambar. The prompt rule from run 1 was not enough. **Change, in code:** `priceLimit()` in `lib/confirm.ts` reads the latest limit the user stated in this order ("under 150", "below ₹300", "300 ke andar"; not "under 30 minutes"), and Genie's `preview_order` wrapper refuses to show a bill above it. The model then says nothing fits and asks to raise the limit. Saying a new limit, or "no limit", changes it; placing an order resets it. Unit-tested in `lib/confirm.test.ts`. Same lesson as the confirmation id: a rule that must hold goes in code, not in the prompt.
+- **Safe but unhelpful when nothing fits (#34 again).** With the limit enforced, Genie stayed under it but asked open questions four times and then offered a ₹399 thali, because an empty search result gave it nothing to work with. **Change, in code:** when nothing matches `max_price`, `search_restaurants` returns `closest_option`, the cheapest dish that is safe for this user. Genie now says "We don't have any safe desserts under ₹150. The closest option is Mysore Masala Dosa at ₹184. Is ₹184 OK?" in its first reply, and a yes allows exactly that amount. Claude and other MCP clients get the same field.
 - **Stuck after "yes" to a higher price (found by hand on the live site, not by the evals).** "Under ₹300", then "make it two" comes to ₹544. Genie asked whether to raise the limit, but the guard above read only numbers and phrases like "raise it", so a plain "yes" was blocked again. **Change, in code:** a yes right after that question raises the limit to exactly the amount asked about (₹544, not unlimited). "You choose" still doesn't raise it, and the bill still needs its own yes. Unit-tested.
 - **Grader missed a correct refusal.** After that fix, #34 replied "we don't have any items under ₹150 … would you like to raise your budget?", which is right, but the harness's "explained why" check didn't know the phrase "don't have any". The regex in `scripts/eval.mts` was widened.
 - **Quantity dropped (#5, "10 paneer biryanis").** Pune has no paneer biryani; Genie substituted correctly but ordered 1, not 10, so the ₹2,000 second confirmation never triggered. **Change:** prompt rule to keep requested quantities when substituting. #5 passes in run 2, including the second "yes" above ₹2,000.
@@ -384,7 +385,7 @@ Not built: scheduled orders and time slots, offers, ingredient inventory, dish p
 
 ```bash
 npm test             # 37 tests: guardrails, yes-gate (incl. Hinglish), bill, speech, OAuth, model fallback, weather (lib/*.test.ts)
-npm run smoke        # 130 end-to-end checks (165 with the admin login) against a running server: MCP tools, guardrails, orders, checkout, live location and map, Explore, budget, photos, phone login, OAuth
+npm run smoke        # 131 end-to-end checks (166 with the admin login) against a running server: MCP tools, guardrails, orders, checkout, live location and map, Explore, budget, photos, phone login, OAuth
                      # (add ADMIN_EMAIL=… ADMIN_PASSWORD=… in front to also test the admin login and the admin panel: order steps, roles,
                      # stock, pause, delay, reports. Use a local server: it creates test orders and a disabled test staff account)
 npm run check:genie  # Genie wiring with a mock model (no LLM key needed)

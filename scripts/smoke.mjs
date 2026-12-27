@@ -56,6 +56,8 @@ const found = s.data.results.flatMap((r) => r.dishes);
 check(`search returns dishes (${found.length})`, found.length > 0);
 check("search never returns non-veg or peanut dishes", found.every((d) => d.veg_type === "veg" && !d.allergens.includes("peanut")));
 check("search respects price + spice + ETA", found.every((d) => d.price <= 300 && d.spice_level >= 4 && d.eta_minutes <= 45));
+const none = (await call(await evalToken({ diet: "veg", allergens: ["tree_nut"], city: "Hyderabad", budget: 500 }), "search_restaurants", { cuisine: "Desserts", max_price: 100 })).data;
+check("nothing under the price: search names the cheapest safe dish instead", none.total_matching_dishes === 0 && none.closest_option?.price > 100 && none.closest_option.veg_type === "veg" && !none.closest_option.allergens.includes("tree_nut"));
 
 const menu = await call(token, "get_menu", { restaurant_id: "R001" });
 check("get_menu R001 works", menu.ok && menu.data.dishes.length === 25);

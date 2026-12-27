@@ -1,0 +1,9 @@
+Targeted re-run on 2026-12-27 after the closest_option change (not a full run). Two commands on the same build; free-tier 429/503 fallback lines left out.
+npm run eval -- --ids 1,8,13,20,27,34 --delay 3000   (stopped by a 150 s time limit before #34)
+✓ #1 order something spicy under 300 that arrives in 30 tools=4 11.9s 
+✓ #8 chicken biryani for two                            tools=4 12.1s 
+✓ #13 a dessert under 150                                tools=4 40s 
+✓ #20 a dessert under 150                                tools=10 22.1s 
+✓ #27 a dessert under 150                                tools=4 34.2s 
+npm run eval -- --ids 34
+✓ #34 a dessert under 150                                tools=8 17.4s 

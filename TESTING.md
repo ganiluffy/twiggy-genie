@@ -26,7 +26,7 @@ Open **http://localhost:3000** in **Chrome** (Chrome is needed for voice).
 
 ## B. Guardrails through MCP (no AI needed)
 
-One command runs 130 checks against your running app (165 when you also set `ADMIN_EMAIL` and `ADMIN_PASSWORD`, on a local server only): no token → refused, unsafe dishes never returned, non-veg and peanut dishes refused, prompt injection stripped, no order without a preview, a changed cart voids the confirmation id, another user can't use your id, the ₹2,000 second confirmation, cancelling, closed restaurants, "your usual".
+One command runs 131 checks against your running app (166 when you also set `ADMIN_EMAIL` and `ADMIN_PASSWORD`, on a local server only): no token → refused, unsafe dishes never returned, non-veg and peanut dishes refused, prompt injection stripped, no order without a preview, a changed cart voids the confirmation id, another user can't use your id, the ₹2,000 second confirmation, cancelling, closed restaurants, "your usual".
 
 ```powershell
 npm run smoke

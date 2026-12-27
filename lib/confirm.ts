@@ -71,12 +71,15 @@ const LIMIT = /(?:under|below|less than|within|upto|up to|max(?:imum)?|budget(?:
 const NO_LIMIT = /\b(no (price )?limit|any price|forget the (price|limit|budget)|price doesn'?t matter|raise (it|the limit)|increase (it|the limit)|go over|over is (fine|ok))\b/i;
 
 export const overLimit = (total: number, limit: number) =>
-  `Blocked by Genie: the cart total ₹${total} is above the user's limit of ₹${limit}. Change the cart to fit the limit. If it can't fit, or the user asked for this quantity, ask one yes/no question: is ₹${total} OK? A plain yes allows it; then call preview_order again.`;
+  `Blocked by Genie: the cart total ₹${total} is above the user's limit of ₹${limit}. Change the cart to fit the limit. If it can't fit, give the reason every time ("I can't choose over your limit: we don't have anything safe under ₹${limit}") and ask one yes/no question: is ₹${total} OK? If the user asked for this quantity, just say it goes over and ask. A plain yes allows it; then call preview_order again.`;
 
-// The total Genie was last refused for in this message, unless a bill was shown after it.
-function blockedTotal(m?: Msg): number | null {
-  const last = m?.parts.findLast((p) => toolName(p) === "preview_order");
-  return Number(last?.state === "output-error" && last.errorText?.match(/cart total ₹(\d+) is above the user's limit/)?.[1]) || null;
+// The over-limit amount Genie asked about in this message: a refused bill, or the closest dish search found.
+function askedTotal(m?: Msg): number | null {
+  const bill = m?.parts.findLast((p) => toolName(p) === "preview_order");
+  if (bill) return Number(bill.state === "output-error" && bill.errorText?.match(/cart total ₹(\d+) is above the user's limit/)?.[1]) || null;
+  const search = m?.parts.findLast((p) => toolName(p) === "search_restaurants" && p.state === "output-available");
+  const price = (search?.output as { structuredContent?: { closest_option?: { price: number } } })?.structuredContent?.closest_option?.price;
+  return price && m!.parts.some((p) => p.type === "text" && p.text?.includes(`₹${price}`)) ? price : null; // only if the user was told it
 }
 
 export function priceLimit(messages: Msg[]): number | null {
@@ -89,7 +92,7 @@ export function priceLimit(messages: Msg[]): number | null {
     if (found.length) return found[found.length - 1];
     if (NO_LIMIT.test(text)) return null;
     // "Yes" to "that comes to ₹544, above your ₹300, is that OK?" raises the limit to exactly that amount.
-    const asked = isAffirmative(text) ? blockedTotal(messages[i - 1]) : null;
+    const asked = isAffirmative(text) ? askedTotal(messages[i - 1]) : null;
     if (asked) return asked;
   }
   return null;

@@ -74,6 +74,12 @@ test("price limit comes from the user's latest stated limit", () => {
   assert.equal(priceLimit([user("under 300"), user("make it two"), blocked, user("yes"), user("make it three")]), 544);
   assert.equal(priceLimit([user("under 300"), user("make it two"), blocked, user("You choose the best option for me.")]), 300);
   assert.equal(priceLimit([user("under 300"), user("make it two"), blocked, user("no, keep one")]), 300);
+  // Nothing under 150: a yes to the closest dish's price counts only if Genie told the user that price.
+  const found = { type: "dynamic-tool", toolName: "search_restaurants", state: "output-available", output: { structuredContent: { closest_option: { price: 184 } } } };
+  const offer = (text: string) => ({ role: "assistant", parts: [found, { type: "text", text }] });
+  assert.equal(priceLimit([user("a dessert under 150"), offer("The cheapest is ₹184. Is ₹184 OK?"), user("yes")]), 184);
+  assert.equal(priceLimit([user("a dessert under 150"), offer("Shall I look for something else?"), user("yes")]), 150);
+  assert.equal(priceLimit([user("a dessert under 150"), offer("The cheapest is ₹184. Is ₹184 OK?"), user("You choose the best option for me.")]), 150);
   assert.equal(priceLimit([user("under 150"), user("ok raise it")]), null);
   const placed = { role: "assistant", parts: [{ type: "dynamic-tool", toolName: "place_order", state: "output-available", output: {} }] };
   assert.equal(priceLimit([user("under 150"), placed, user("my usual please")]), null);

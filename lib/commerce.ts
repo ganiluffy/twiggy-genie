@@ -66,19 +66,22 @@ export async function searchRestaurants(user: User, f: SearchFilters) {
   const words = (f.query ?? "").toLowerCase().split(/\s+/).filter(Boolean).map((w) => (w.length > 3 ? w.replace(/s$/, "") : w));
   const groups = new Map<string, { r: RestaurantRow; dishes: ReturnType<typeof dishOut>[] }>();
   let total = 0;
+  let closest: { d: (typeof rows)[number]; travel: number; fits: boolean } | null = null;
 
   for (const d of rows) {
+    if (dishViolations(d, diet, avoid).length) continue; // guardrail: unsafe dishes are never offered
     const travel = travelFor(user, d.r).minutes;
     const eta = d.prep_minutes + travel;
     const haystack = `${d.name} ${d.r.cuisine} ${d.r.name}`.toLowerCase();
-    if (words.some((w) => !haystack.includes(w))) continue;
-    if (f.cuisine && d.r.cuisine.toLowerCase() !== f.cuisine.toLowerCase()) continue;
-    if (f.max_price !== undefined && d.price > f.max_price) continue;
-    if (f.min_rating !== undefined && d.r.rating < f.min_rating) continue;
-    if (f.max_eta_minutes !== undefined && eta > f.max_eta_minutes) continue;
-    if (f.min_spice !== undefined && d.spice_level < f.min_spice) continue;
-    if (f.max_spice !== undefined && d.spice_level > f.max_spice) continue;
-    if (dishViolations(d, diet, avoid).length) continue; // guardrail: unsafe dishes are never offered
+    const fits = !(words.some((w) => !haystack.includes(w))
+      || (f.cuisine && d.r.cuisine.toLowerCase() !== f.cuisine.toLowerCase())
+      || (f.min_rating !== undefined && d.r.rating < f.min_rating)
+      || (f.max_eta_minutes !== undefined && eta > f.max_eta_minutes)
+      || (f.min_spice !== undefined && d.spice_level < f.min_spice)
+      || (f.max_spice !== undefined && d.spice_level > f.max_spice));
+    // The cheapest safe dish, one that matches everything but the price if there is one.
+    if (!closest || (fits !== closest.fits ? fits : d.price < closest.d.price)) closest = { d, travel, fits };
+    if (!fits || (f.max_price !== undefined && d.price > f.max_price)) continue;
     total++;
     const g = groups.get(d.r.id) ?? { r: d.r, dishes: [] };
     g.dishes.push(dishOut(d, travel));
@@ -89,7 +92,9 @@ export async function searchRestaurants(user: User, f: SearchFilters) {
     .sort((a, b) => b.r.rating - a.r.rating)
     .slice(0, f.limit)
     .map((g) => ({ ...restaurantOut(user, g.r), dishes: g.dishes.sort((a, b) => b.rating - a.rating).slice(0, 4) }));
-  return { constraints: { city: user.city, diet, avoid_allergens: avoid }, total_matching_dishes: total, results };
+  // Nothing under the price asked for: say what the closest safe dish costs, so an assistant doesn't have to guess.
+  const closest_option = !total && f.max_price !== undefined && closest ? { ...dishOut(closest.d, closest.travel), restaurant: closest.d.r.name } : undefined;
+  return { constraints: { city: user.city, diet, avoid_allergens: avoid }, total_matching_dishes: total, results, closest_option };
 }
 
 // The website's Explore grid and the home page's popular dishes: a flat, filterable list of real dishes.
